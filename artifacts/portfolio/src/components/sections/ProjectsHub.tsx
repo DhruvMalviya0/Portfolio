@@ -18,10 +18,6 @@ export function ProjectsHub({ accent, contained = false }: Props) {
   const gridRef = useRef<HTMLDivElement>(null);
   useScrollContainment(gridRef);
 
-  const counts = useMemo(
-    () => Object.fromEntries(FILTERS.map(f => [f, PROJECTS.filter(p => matchesFilter(p, f)).length])) as Record<ProjectFilter, number>,
-    [],
-  );
   const visible = SORTED_PROJECTS.filter(p => matchesFilter(p, filter));
 
   const selectFilter = (f: ProjectFilter) => {
@@ -34,20 +30,7 @@ export function ProjectsHub({ accent, contained = false }: Props) {
       <SectionHeading accent={accent}>Projects</SectionHeading>
       <p className="hub-sub">{PROJECTS.length} builds. Pick one for the full story.</p>
 
-      <div className="hub-filters" role="group" aria-label="Filter projects by category">
-        {FILTERS.filter(f => counts[f] > 0).map(f => (
-          <button
-            key={f}
-            type="button"
-            className="filter-chip"
-            aria-pressed={filter === f}
-            onClick={() => selectFilter(f)}
-          >
-            {f}
-            <span className="filter-count" aria-hidden="true">{counts[f]}</span>
-          </button>
-        ))}
-      </div>
+      <ProjectFilters filter={filter} onSelect={selectFilter} />
 
       <div
         ref={gridRef}
@@ -59,7 +42,30 @@ export function ProjectsHub({ accent, contained = false }: Props) {
   );
 }
 
-function ProjectCard({ project: p }: { project: Project }) {
+export function ProjectFilters({ filter, onSelect }: { filter: ProjectFilter; onSelect: (f: ProjectFilter) => void }) {
+  const counts = useMemo(
+    () => Object.fromEntries(FILTERS.map(f => [f, PROJECTS.filter(p => matchesFilter(p, f)).length])) as Record<ProjectFilter, number>,
+    [],
+  );
+  return (
+    <div className="hub-filters" role="group" aria-label="Filter projects by category">
+      {FILTERS.filter(f => counts[f] > 0).map(f => (
+        <button
+          key={f}
+          type="button"
+          className="filter-chip"
+          aria-pressed={filter === f}
+          onClick={() => onSelect(f)}
+        >
+          {f}
+          <span className="filter-count" aria-hidden="true">{counts[f]}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function ProjectCard({ project: p }: { project: Project }) {
   const { open } = useProjectDetail();
   const tags = p.stack.flatMap(g => g.items);
   const extra = tags.length - MAX_TAGS;

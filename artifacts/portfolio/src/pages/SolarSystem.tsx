@@ -13,11 +13,15 @@ import {
   createShootingStar, createStars, createWarp, setPixelRatio,
 } from "@/scene/objects";
 import { damp, goToSection, sectionHeight, smoothstep, snapToSections } from "@/scene/motion";
+import { phoneView, watchStops, type Stop } from "@/scene/phone";
+import { usePhoneLayout } from "@/hooks/use-phone-layout";
+import { usePhonePage } from "@/hooks/use-phone-page";
+import { OpenedPage, PlanetStops } from "@/components/phone/PhoneViews";
 
 gsap.registerPlugin(ScrollToPlugin, ScrollTrigger);
 
 /** Pointer events over these elements must not hover/click the planets behind them. */
-const UI_LAYER_SELECTOR = ".section-overlay, .project-detail-root";
+const UI_LAYER_SELECTOR = ".section-overlay, .project-detail-root, .flow-card, .project-stop .project-card, .planet-open, .phone-page, .phone-dock";
 const isOverUILayer = (target: EventTarget | null) =>
   target instanceof Element && target.closest(UI_LAYER_SELECTOR) !== null;
 
@@ -76,6 +80,9 @@ export default function SolarSystem() {
   // Section shown in the overlay; only updated when it changes, never per frame.
   const [activeSection, setActiveSection] = useState<SectionKey | null>(null);
   const isTouch = isTouchScreen();
+  const phone = usePhoneLayout();
+  const sectionsRef = useRef<HTMLDivElement>(null);
+  const phonePage = usePhonePage();
   const totalSections = SECTIONS.length + 1;
 
   useScrollContainment(overlayScrollRef);
@@ -86,9 +93,11 @@ export default function SolarSystem() {
 
   const scrollToProjects = useCallback(() => {
     const idx = sectionIndexOf("projects");
-    goToSection(idx);
+    // Phone sections have their own heights, so go to the element itself.
+    if (phone) document.getElementById("projects")?.scrollIntoView({ behavior: "smooth" });
+    else goToSection(idx);
     setActiveNavIndex(idx);
-  }, []);
+  }, [phone]);
 
   const navigateSection = (direction: number) => {
     const nextSection = Math.max(0, Math.min(totalSections - 1, activeNavIndex + direction));
@@ -114,10 +123,16 @@ export default function SolarSystem() {
     const isMobile = window.innerWidth < 768 || window.matchMedia("(pointer: coarse)").matches;
     const touchDevice = isTouchScreen();
     document.body.style.cursor = touchDevice ? "auto" : "none";
-    const orbitScale = isMobile ? 0.6 : 1.0;
-    const sizeScale = isMobile ? 0.7 : 1.0;
-    const particleScale = isMobile ? 0.6 : 1.0;
-    const starCount = isMobile ? 3000 : 6000;
+    // Phones don't try to fit the whole system: planets are drawn large and the
+    // outer orbits run off the screen.
+    const orbitScale = phone ? 0.55 : isMobile ? 0.6 : 1.0;
+    const sizeScale = phone ? 1.15 : isMobile ? 0.7 : 1.0;
+    // Phones draw far fewer particles, with slightly bigger dots to make up for it.
+    const particleScale = phone ? 0.3 : isMobile ? 0.6 : 1.0;
+    const starCount = phone ? 1200 : isMobile ? 3000 : 6000;
+    const warpCount = phone ? 80 : isMobile ? 350 : 700;
+    const dotSize = phone ? 2.4 : 2.0;
+    const maxPixelRatio = phone ? 1.5 : 2;
     // Frame the whole system, however many projects it holds.
     const systemRadius = SYSTEM_RADIUS * orbitScale;
     // Read on every use, so rotating a phone or resizing a window reframes the view.
@@ -132,7 +147,17 @@ export default function SolarSystem() {
       return { pos, target: new THREE.Vector3(0, drop, 0) };
     };
 
-    const ringParticleCount = Math.max(320, Math.floor(800 * particleScale));
+    const HALF_FOV = THREE.MathUtils.degToRad(30);
+    /** Half-width of the view per unit of distance, capped for sideways screens. */
+    const spread = () => Math.tan(HALF_FOV) * Math.min(aspect(), 0.8);
+    const phoneHero = (yaw: number) => {
+      const distance = Math.max((systemRadius * 0.55) / spread(), systemRadius * 0.9);
+      // Below the name and links on an upright screen; to the side when sideways.
+      return phoneView(new THREE.Vector3(), new THREE.Vector3(0, 0.82, 1.15), distance, yaw, aspect(), HALF_FOV, -0.72);
+    };
+    const startView = () => (phone ? phoneHero(0) : heroView());
+
+    const ringParticleCount = Math.max(phone ? 160 : 320, Math.floor(800 * particleScale));
 
     const scenePlanets = PLANETS.map((planet) => ({
       ...planet,
@@ -145,7 +170,7 @@ export default function SolarSystem() {
     try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, failIfMajorPerformanceCaveat: false }); }
     catch { setWebglError(true); return; }
     if (!renderer.getContext()) { setWebglError(true); renderer.dispose(); return; }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, maxPixelRatio));
     setPixelRatio(renderer.getPixelRatio());
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.setClearColor(0x04050c);
@@ -158,12 +183,12 @@ export default function SolarSystem() {
     // In the scene so that the warp streaks can ride on it.
     scene.add(camera);
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    camera.position.copy(heroView().pos);
+    camera.position.copy(startView().pos);
 
     // Camera lerp state
-    const camPos = heroView().pos;
-    const camTarget = heroView().target;
-    const prevCamPos = heroView().pos;
+    const camPos = startView().pos;
+    const camTarget = startView().target;
+    const prevCamPos = startView().pos;
     let warp = 0;
 
     // Sun (Group of two particle layers)
@@ -183,7 +208,7 @@ export default function SolarSystem() {
     const planetAngles = scenePlanets.map(() => Math.random() * Math.PI * 2);
     scenePlanets.forEach((p, pi) => {
       scene.add(createOrbitRing(p.radius));
-      const grp = createParticleSphere(Math.floor((500 + p.size * 180) * particleScale), p.size, p.color, 2.0);
+      const grp = createParticleSphere(Math.floor((500 + p.size * 180) * particleScale), p.size, p.color, dotSize);
       grp.position.set(p.radius * Math.cos(planetAngles[pi]), 0, p.radius * Math.sin(planetAngles[pi]));
       scene.add(grp);
       planetGroups.push(grp);
@@ -198,8 +223,39 @@ export default function SolarSystem() {
       if (p.branches > 1) planetGroups[pi].add(createMoons(p.size, p.color, Math.min(p.branches - 1, 8)));
     });
 
+    // Phone: the sections that aren't projects get a planet of their own to fly to.
+    const worlds = new Map<number, THREE.Group>();
+    if (phone) {
+      (["skills", "experience", "achievements", "contact"] as const).forEach((key, n) => {
+        const index = sectionIndexOf(key);
+        const world = createParticleSphere(Math.floor(3400 * particleScale), 16, SECTIONS[index - 1].color, dotSize);
+        const angle = 0.9 + n * 1.7;
+        world.position.set(Math.sin(angle) * systemRadius * 1.15, 60, Math.cos(angle) * systemRadius * 1.15);
+        world.visible = false;
+        scene.add(world);
+        worlds.set(index, world);
+      });
+    }
+
+    /** Dims a planet (ring and moons too) so it doesn't compete with the one in focus. */
+    const setGlow = (object: THREE.Object3D, level: number) => object.traverse(child => {
+      const material = (child as THREE.Points).material as THREE.ShaderMaterial | undefined;
+      const opacity = material?.uniforms?.uOpacity;
+      if (!material || !opacity) return;
+      material.userData.opacity ??= opacity.value;
+      opacity.value = material.userData.opacity * level;
+    });
+    const glow = new Map<THREE.Object3D, number>();
+    const easeGlow = (object: THREE.Object3D, wanted: number, dt: number) => {
+      const now = glow.get(object) ?? 1;
+      if (Math.abs(wanted - now) < 0.004) return;
+      const next = now + (wanted - now) * damp(5, dt);
+      glow.set(object, next);
+      setGlow(object, next);
+    };
+
     // Warp streaks, on the camera
-    const warpFx = createWarp(isMobile ? 350 : 700);
+    const warpFx = createWarp(warpCount);
     camera.add(warpFx.mesh);
 
     // Meteors: rare, so they read as events rather than flicker
@@ -268,6 +324,8 @@ export default function SolarSystem() {
     const onClick = (e: MouseEvent) => {
       if (isOverNavUIRef.current || isClickOnNavUI(e) || isOverUILayer(e.target)) return;
       if (e.target instanceof Element && e.target.closest("a, button, [role=button]")) return;
+      // On a phone, past the hero the other planets are only the backdrop.
+      if (phone && currentDisplaySection !== 0) return;
       const index = pickPlanet(new THREE.Vector2(
         (e.clientX / window.innerWidth) * 2 - 1,
         -(e.clientY / window.innerHeight) * 2 + 1,
@@ -285,7 +343,29 @@ export default function SolarSystem() {
     const onTouchEnd = () => { mouse.set(-10, -10); };
     canvasEl.addEventListener("touchmove", onTouchMove, { passive: true });
     canvasEl.addEventListener("touchend", onTouchEnd, { passive: true });
-    if (touchDevice) document.documentElement.classList.add("touch-snap");
+    // Tablets move a section per swipe; the phone layout scrolls freely.
+    if (touchDevice && !phone) document.documentElement.classList.add("touch-snap");
+    document.documentElement.classList.toggle("phone", phone);
+    const stopsWatch = phone && sectionsRef.current ? watchStops(sectionsRef.current) : null;
+    let lastTravel = -1;
+    let arrivedEl: HTMLElement | null = null;
+
+    /** The desktop's depth and arrival, per card: those away lie back and dim. */
+    const moveCards = (stops: Stop[], travel: number) => {
+      if (Math.abs(travel - lastTravel) < 0.002 && arrivedEl?.isConnected) return;
+      lastTravel = travel;
+      stops.forEach((stop, i) => {
+        const away = reduceMotion ? 0 : Math.min(Math.max(i - travel, -1), 1);
+        stop.el.style.setProperty("--away", away.toFixed(3));
+        stop.el.style.setProperty("--gone", Math.abs(away).toFixed(3));
+      });
+      const next = stops[Math.round(travel)]?.el ?? null;
+      if (next !== arrivedEl) {
+        arrivedEl?.classList.remove("is-arrived");
+        next?.classList.add("is-arrived");
+        arrivedEl = next;
+      }
+    };
 
     // Overlay content
     let lastShownSection = -1;
@@ -332,11 +412,11 @@ export default function SolarSystem() {
     const swipeHint = document.querySelector<HTMLElement>(".swipe-hint");
     const onScroll = () => {
       scrollY = window.scrollY;
-      if (swipeHint && scrollY > height * 0.2) swipeHint.style.opacity = "0";
+      if (swipeHint) swipeHint.style.opacity = scrollY > height * 0.2 ? "0" : "";
     };
     window.addEventListener("scroll", onScroll, { passive: true });
     // Touch screens already move one section per swipe.
-    const stopSnapping = touchDevice ? () => {} : snapToSections(SECTIONS.length + 1, reduceMotion);
+    const stopSnapping = touchDevice || phone ? () => {} : snapToSections(SECTIONS.length + 1, reduceMotion);
 
     const arrowsFadeTween = gsap.to(".arrows-wrapper", {
       opacity: 0,
@@ -355,6 +435,7 @@ export default function SolarSystem() {
     const clock = new THREE.Clock();
     let animId: number;
     let currentDisplaySection = 0;
+    let held: string | undefined; // planet paused under a phone visitor's eyes
 
     let cursorAnimFrame: number | undefined;
     const animateCursor = () => {
@@ -394,9 +475,11 @@ export default function SolarSystem() {
       sun.scale.setScalar(s); sunHalo.scale.setScalar(s);
       sun.rotation.y += 0.0009 * frames; sunHalo.rotation.y -= 0.0005 * frames;
 
-      // Planets orbit and spin
+      // Planets orbit and spin, faster on phones where only a few are in view
+      const pace = phone && !reduceMotion ? 3 : 1;
       scenePlanets.forEach((p, i) => {
-        planetAngles[i] += p.speed * frames;
+        // The one being read holds still, so it stays where the finger expects it.
+        if (p.slug !== held) planetAngles[i] += p.speed * frames * pace;
         planetGroups[i].position.x = p.radius * Math.cos(planetAngles[i]);
         planetGroups[i].position.z = p.radius * Math.sin(planetAngles[i]);
         planetGroups[i].rotation.y += 0.0012 * frames;
@@ -411,12 +494,32 @@ export default function SolarSystem() {
       const offset = progress - nearest;
 
       // The featured project's planet swells toward you as its section arrives.
-      const focus = SECTIONS[nearest - 1]?.projectSlug;
+      const flight = stopsWatch?.at(scrollY);
+      const stopAt = flight ? flight.stops[Math.round(flight.position)] : undefined;
+      const focus = flight ? stopAt?.planet : SECTIONS[nearest - 1]?.projectSlug;
+      const focusAmount = flight ? 0.35 : 1 - smoothstep(0.05, 0.5, Math.abs(offset));
+      if (flight) moveCards(flight.stops, flight.travel);
       scenePlanets.forEach((p, i) => {
-        const swell = p.slug === focus ? 0.35 * (1 - smoothstep(0.05, 0.5, Math.abs(offset))) : 0;
+        const swell = p.slug === focus ? 0.35 * focusAmount : 0;
         const grp = planetGroups[i];
         grp.scale.setScalar(grp.scale.x + (1 + swell - grp.scale.x) * damp(6, dt));
       });
+
+      if (flight && stopAt) {
+        held = focus;
+        const section = stopAt.section;
+        // The hero and the project list show the whole system at full strength.
+        const whole = section === 0 || (section === sectionIndexOf("projects") && !focus);
+        scenePlanets.forEach((p, i) => easeGlow(planetGroups[i], whole || p.slug === focus ? 1 : 0.16, dt));
+        const sunLevel = whole || section === sectionIndexOf("about") ? 1 : 0.3;
+        easeGlow(sun, sunLevel, dt);
+        easeGlow(sunHalo, sunLevel, dt);
+        const near = [flight.stops[Math.floor(flight.position)], flight.stops[Math.ceil(flight.position)]];
+        worlds.forEach((world, index) => {
+          world.visible = near.some(stop => stop?.section === index && !stop.planet);
+          world.rotation.y += 0.0012 * frames;
+        });
+      }
 
       // Determine which two camera positions to interpolate between
       // Current section → next section
@@ -465,11 +568,45 @@ export default function SolarSystem() {
         };
       };
 
-      const from = getSection(fromIdx);
-      const to   = getSection(toIdx);
+      const getStop = (stop: Stop) => {
+        // Turning slowly as the page moves keeps the view alive.
+        const turn = reduceMotion ? 0 : (scrollY - stop.anchor) / window.innerHeight;
+        if (stop.section === 0) return phoneHero(reduceMotion ? 0 : t * 0.05 + turn * 0.3);
+        // Above the caption on an upright screen, left of it on a sideways one.
+        const raise = aspect() > 1 ? 0.48 : 0.2;
+        const view = (at: THREE.Vector3, direction: THREE.Vector3, distance: number) =>
+          phoneView(at, direction, distance, turn * 0.3, aspect(), HALF_FOV, raise);
+        const planet = scenePlanets.findIndex(p => p.slug === stop.planet);
+        if (planet >= 0) {
+          const { size } = scenePlanets[planet];
+          // Room for the ring, which is far wider than the planet itself.
+          return view(planetGroups[planet].position, new THREE.Vector3(0, 0.6, 1), size / (0.46 * spread()));
+        }
+        const origin = new THREE.Vector3();
+        const world = worlds.get(stop.section);
+        if (world) {
+          // Seen from outside, with the whole system behind it.
+          const outward = world.position.clone().setY(0).normalize().setY(0.3);
+          return phoneView(world.position, outward, 16 / (0.6 * spread()), turn * 0.3, aspect(), HALF_FOV, raise);
+        }
+        if (stop.section === sectionIndexOf("about")) {
+          return view(origin, new THREE.Vector3(0, 0.9, 1), 27 / (0.62 * spread()));
+        }
+        return view(origin, new THREE.Vector3(0, 1, 0.7), systemRadius / (0.9 * spread()));
+      };
 
-      const desiredPos = from.pos.clone().lerp(to.pos, easedFrac);
-      const desiredTarget = from.target.clone().lerp(to.target, easedFrac);
+      let from, to, blend = easedFrac;
+      if (flight?.stops.length) {
+        const at = Math.floor(flight.position);
+        from = getStop(flight.stops[at]);
+        to = getStop(flight.stops[Math.min(at + 1, flight.stops.length - 1)]);
+        blend = smoothstep(0, 1, flight.position - at);
+      } else {
+        from = getSection(fromIdx);
+        to = getSection(toIdx);
+      }
+      const desiredPos = from.pos.clone().lerp(to.pos, blend);
+      const desiredTarget = from.target.clone().lerp(to.target, blend);
 
       // Smooth follow
       camPos.lerp(desiredPos, damp(5, dt));
@@ -481,7 +618,8 @@ export default function SolarSystem() {
       // Follows how fast the camera is really moving: builds quickly, eases out.
       const camSpeed = camPos.distanceTo(prevCamPos) / Math.max(dt, 0.001);
       prevCamPos.copy(camPos);
-      const wanted = reduceMotion ? 0 : smoothstep(70, 650, camSpeed);
+      // Each swipe on a phone is a short hop, so warp starts sooner there.
+      const wanted = reduceMotion ? 0 : phone ? smoothstep(60, 520, camSpeed) : smoothstep(70, 650, camSpeed);
       warp += (wanted - warp) * damp(wanted > warp ? 6 : 3.5, dt);
       warpFx.update(warp, dt);
       const fov = BASE_FOV + 18 * warp;
@@ -517,19 +655,21 @@ export default function SolarSystem() {
       });
 
       // ── Nav dots & overlay ──
-      if (nearest !== currentDisplaySection) {
-        currentDisplaySection = nearest;
-        setActiveNavIndex(nearest);
+      const shown = flight ? stopAt?.section ?? 0 : nearest;
+      if (shown !== currentDisplaySection) {
+        currentDisplaySection = shown;
+        setActiveNavIndex(shown);
       }
-      updateOverlay(nearest, offset);
+      if (!phone) updateOverlay(nearest, offset);
 
       // ── Planet hover raycasting (using group world positions) ──
-      const found = pickPlanet(mouse);
+      // No hover label on phones; tapping a planet opens it.
+      const found = phone ? -1 : pickPlanet(mouse);
       if (found !== hoveredPlanet) {
         if (hoveredPlanet >= 0) {
           // Reset surface layer material
           const surfMat = (planetGroups[hoveredPlanet].children[0] as THREE.Points).material as THREE.ShaderMaterial;
-          gsap.to(surfMat.uniforms.uSize, { value: 2.0, duration: 0.3 });
+          gsap.to(surfMat.uniforms.uSize, { value: dotSize, duration: 0.3 });
           gsap.to(surfMat.uniforms.uOpacity, { value: 0.95, duration: 0.3 });
         }
         hoveredPlanet = found; isOverPlanet = found >= 0;
@@ -555,11 +695,12 @@ export default function SolarSystem() {
     const onResize = () => {
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, maxPixelRatio));
       setPixelRatio(renderer.getPixelRatio());
       renderer.setSize(window.innerWidth, window.innerHeight);
       // After a rotation the sections have a new height: stay on the same one.
       const next = sectionHeight();
+      if (phone) { height = next; return; }
       if (next !== height) {
         // `scrollY` is still the value from before the resize; the browser may
         // already have re-snapped window.scrollY against the new height.
@@ -578,30 +719,36 @@ export default function SolarSystem() {
       window.removeEventListener("click", onClick);
       canvasEl.removeEventListener("touchmove", onTouchMove);
       canvasEl.removeEventListener("touchend", onTouchEnd);
-      document.documentElement.classList.remove("touch-snap");
+      document.documentElement.classList.remove("touch-snap", "phone");
+      stopsWatch?.dispose();
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onResize);
       stopSnapping();
       arrowsFadeTween.scrollTrigger?.kill();
       arrowsFadeTween.kill();
+      scene.traverse(object => {
+        const { geometry, material } = object as THREE.Mesh;
+        geometry?.dispose();
+        (Array.isArray(material) ? material : [material]).forEach(m => m?.dispose());
+      });
       renderer.dispose();
       if (canvasRef.current && renderer.domElement.parentNode === canvasRef.current) {
         canvasRef.current.removeChild(renderer.domElement);
       }
     };
-  }, []);
+  }, [phone]);
 
   if (webglError) return <div style={{ background: "var(--bg)", minHeight: "100vh" }}><StaticPortfolio /></div>;
 
   return (
-    <ProjectDetailProvider onDeepLink={scrollToProjects}>
+    <ProjectDetailProvider onDeepLink={scrollToProjects} backCloses={phone}>
     <PlanetBridge openRef={openProjectRef} />
     <div style={{ position: "relative", width: "100%", background: "var(--bg)", fontFamily: "var(--font-body)" }}>
       <div ref={canvasRef} style={{ position: "fixed", inset: 0, zIndex: 0 }} />
 
       {/* Scroll sections */}
-      <div style={{ position: "relative", zIndex: 1 }}>
-        <div id="hero" className="scroll-section">
+      <div ref={sectionsRef} className="sections-flow" style={{ position: "relative", zIndex: 1 }}>
+        <div id="hero" className="scroll-section" data-stop data-section={0}>
           <h1 className="hero-name">
             Dhruv Malviya
           </h1>
@@ -626,8 +773,23 @@ export default function SolarSystem() {
             Each planet is a project, sized by its commits. Moons are branches.
           </p>
         </div>
-        {SECTIONS.map(p => <div key={p.section} id={p.section} className="scroll-section" />)}
+        {phone
+          ? <PlanetStops onOpenPage={phonePage.open} />
+          : SECTIONS.map(p => <div key={p.section} id={p.section} className="scroll-section" />)}
       </div>
+
+      {phone && (
+        <nav className="phone-dock" aria-label="Jump to">
+          <button type="button" aria-current={activeNavIndex === 0} onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>Home</button>
+          <button type="button" aria-current={activeNavIndex === sectionIndexOf("projects")} onClick={() => phonePage.open("all-projects")}>Projects</button>
+          {(["achievements", "contact"] as const).map(key => (
+            <button key={key} type="button" aria-current={activeNavIndex === sectionIndexOf(key)} onClick={() => document.getElementById(key)?.scrollIntoView({ behavior: "smooth" })}>
+              {key === "achievements" ? "Awards" : "Contact"}
+            </button>
+          ))}
+        </nav>
+      )}
+      {phone && phonePage.page && <OpenedPage page={phonePage.page} onBack={phonePage.close} />}
 
       <div className="arrows-wrapper">
         <div className="hero-scroll-arrows"></div>
@@ -642,7 +804,7 @@ export default function SolarSystem() {
       >
         <div id="overlay-content" ref={overlayScrollRef} className="overlay-scroll scroll-contain">
           {/* Keyed so the two featured sections don't reuse each other's DOM. */}
-          {activeSection && <SectionContent key={activeSection} section={activeSection} contained />}
+          {!phone && activeSection && <SectionContent key={activeSection} section={activeSection} contained />}
         </div>
       </div>
 

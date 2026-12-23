@@ -33,7 +33,7 @@ Every planet is a project. Its size follows the project's commits, counted once 
 - **Custom cursor** — 12px glowing dot with lerp smoothing and particle trail
 - **Star parallax** — a still star field that drifts slightly with the mouse
 - **Bug-free nav** — raycasting is fully blocked when interacting with nav UI, section cards or the project panel, so planets behind them never accidentally trigger
-- **Any screen** — on phones, cards sit at the bottom with the planet above and each swipe moves one section; type scales up on large and 4K displays; `prefers-contrast: more` is supported
+- **Any screen** — phones move one planet per swipe, each with a title and one line; tapping it opens the full details, with a Back button that matches the phone's own. An All projects page lists everything beyond the featured work, a bottom bar jumps to awards and contact, and far fewer particles are drawn. Tablets move one section per swipe; type scales up on large and 4K displays; `prefers-contrast: more` is supported
 - **Project hub** — the Projects section opens a filterable card grid (All · Hackathons · AI / ML · Full-Stack · Graphics · Tools · Computer Vision · Mobile · Other); scrolling inside the grid never skips a section
 - **Project detail panel** — frosted side panel on desktop / bottom sheet on mobile, focus-trapped, closes with ✕, Esc or the backdrop, and lazy-loaded
 - **Deep links** — `#project/<slug>` scrolls to Projects and opens that project (e.g. `#project/morphos-media`)

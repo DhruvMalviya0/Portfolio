@@ -35,9 +35,11 @@ interface ProviderProps {
   children: ReactNode;
   /** Called when a #project/<slug> link is loaded, so the page can scroll to Projects. */
   onDeepLink?: (slug: string) => void;
+  /** Phones: opening a project adds a history entry, so "back" closes it. */
+  backCloses?: boolean;
 }
 
-export function ProjectDetailProvider({ children, onDeepLink }: ProviderProps) {
+export function ProjectDetailProvider({ children, onDeepLink, backCloses = false }: ProviderProps) {
   const [activeSlug, setActiveSlug] = useState<string | null>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
   const deepLinkRef = useRef(onDeepLink);
@@ -46,12 +48,14 @@ export function ProjectDetailProvider({ children, onDeepLink }: ProviderProps) {
   const open = useCallback((slug: string, trigger?: HTMLElement | null) => {
     triggerRef.current = trigger ?? null;
     setActiveSlug(slug);
-    setHash(slug);
-  }, []);
+    if (backCloses && !history.state?.detail) history.pushState({ ...history.state, detail: true }, "", `${HASH_PREFIX}${slug}`);
+    else setHash(slug);
+  }, [backCloses]);
 
   const close = useCallback(() => {
     setActiveSlug(null);
-    setHash(null);
+    if (history.state?.detail) history.back();
+    else setHash(null);
     const trigger = triggerRef.current;
     triggerRef.current = null;
     if (trigger?.isConnected) trigger.focus({ preventScroll: true });

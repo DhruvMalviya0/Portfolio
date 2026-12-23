@@ -91,9 +91,12 @@ export default function ProjectDetailPanel({ project, onClose }: { project: Proj
         aria-modal="true"
         aria-labelledby={titleId}
       >
-        <button ref={closeBtnRef} type="button" className="pd-close" onClick={requestClose} aria-label="Close project details">
-          ✕
-        </button>
+        {/* A sticky bar on phones; no box of its own elsewhere. */}
+        <div className="pd-bar">
+          <button ref={closeBtnRef} type="button" className="pd-close" onClick={requestClose} aria-label="Close project details">
+            ✕
+          </button>
+        </div>
         <ProjectDetailBody project={project} titleId={titleId} />
       </aside>
     </div>,
