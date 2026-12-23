@@ -1,0 +1,41 @@
+{
+  "username": "DhruvMalviya0",
+  "minCommits": 3,
+  "includeForks": ["Arcane", "Team-Singularity"],
+  "include": [
+    "Desktop-AI-Assistant",
+    "Mafia-game",
+    "Stickr",
+    "Virtual-Mouse",
+    "trusora-showcase",
+    "ai-content-factory-showcase"
+  ],
+  "combine": {
+    "Frontend-SIH": ["Team-Singularity"],
+    "Virtual-Mouse": ["Hill-Climb-racing-using-hand-gestures"]
+  },
+  "exclude": [
+    "DhruvMalviya0",
+    "Boolean-Arithmetic-and-the-ALU",
+    "bookmy-show",
+    "choco",
+    "Doraemon-Chat-Bot",
+    "fullstack-docker-app",
+    "irctc-sprint",
+    "KR-9",
+    "Project-4---Writing-programs",
+    "prrrr",
+    "Winter-Classes"
+  ],
+  "excludePatterns": [
+    "practice-assignment",
+    "assignment",
+    "assigment",
+    "(^|-)CA(-|$)",
+    "^s72[_-]",
+    "drill",
+    "-lab($|-)",
+    "skills-introduction",
+    "follow-along"
+  ]
+}

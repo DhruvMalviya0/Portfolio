@@ -1,0 +1,33 @@
+# Refreshes the planets from GitHub once a day and commits the data if it changed.
+name: Sync GitHub projects
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-github
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node artifacts/portfolio/scripts/sync-github.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - name: Commit if changed
+        run: |
+          git diff --quiet -- artifacts/portfolio/src/data/github.json && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # The sync script leaves commits with this prefix out of its counts.
+          git commit -m "chore(data): sync GitHub projects" -- artifacts/portfolio/src/data/github.json
+          git push

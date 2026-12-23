@@ -1,4 +1,4 @@
-import { PLANETS, toHex, type SectionKey } from "@/data/planets";
+import { SECTIONS, toHex, type SectionKey } from "@/data/planets";
 import { About } from "./About";
 import { Skills } from "./Skills";
 import { Experience } from "./Experience";
@@ -7,11 +7,11 @@ import { FeaturedProject } from "./FeaturedProject";
 import { Achievements } from "./Achievements";
 import { Contact } from "./Contact";
 
-/** Content for one planet section; shared by the 3D overlay and the static fallback. */
+/** Content for one scroll section; shared by the 3D overlay and the static fallback. */
 export function SectionContent({ section, contained = false }: { section: SectionKey; contained?: boolean }) {
-  const planet = PLANETS.find(p => p.section === section);
-  if (!planet) return null;
-  const accent = toHex(planet.color);
+  const def = SECTIONS.find(s => s.section === section);
+  if (!def) return null;
+  const accent = toHex(def.color);
 
   switch (section) {
     case "about":        return <About accent={accent} />;
@@ -20,7 +20,7 @@ export function SectionContent({ section, contained = false }: { section: Sectio
     case "projects":     return <ProjectsHub accent={accent} contained={contained} />;
     case "featured-morphos":
     case "featured-raytracer":
-      return planet.projectSlug ? <FeaturedProject slug={planet.projectSlug} /> : null;
+      return def.projectSlug ? <FeaturedProject slug={def.projectSlug} /> : null;
     case "achievements": return <Achievements accent={accent} />;
     case "contact":      return <Contact accent={accent} />;
   }

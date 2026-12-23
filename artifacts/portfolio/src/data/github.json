@@ -1,0 +1,337 @@
+{
+  "username": "DhruvMalviya0",
+  "hidden": [],
+  "repos": [
+    {
+      "name": "AarogyaAid",
+      "url": "https://github.com/DhruvMalviya0/AarogyaAid",
+      "description": "",
+      "language": "TypeScript",
+      "homepage": "",
+      "commits": 13,
+      "branches": [
+        "main"
+      ],
+      "firstCommit": "2026-04-22",
+      "lastCommit": "2026-04-24"
+    },
+    {
+      "name": "AI-Based-Rockfall-Prediction-and-Alert-System",
+      "url": "https://github.com/DhruvMalviya0/AI-Based-Rockfall-Prediction-and-Alert-System",
+      "description": "🏔️ AI Rockfall Prediction (SIH 2025)  An immersive React + Three.js landing page for SIH 2025 (ID: SIH25071). It features interactive WebGL terrain, GSAP scroll-driven animations, and a modern design system. The platform showcases a disaster management solution integrating IoT sensors and ML for real-time early warnings.",
+      "language": "JavaScript",
+      "homepage": "",
+      "commits": 7,
+      "branches": [
+        "beta_1",
+        "beta_2",
+        "main"
+      ],
+      "firstCommit": "2025-09-13",
+      "lastCommit": "2025-09-14"
+    },
+    {
+      "name": "ai-content-factory-showcase",
+      "url": "https://github.com/DhruvMalviya0/ai-content-factory-showcase",
+      "description": "Public product showcase for AI Content Factory, a local-first platform for researching, scripting and clipping short-form video. Documentation and visuals only; source code is private.",
+      "language": "",
+      "homepage": "",
+      "commits": 2,
+      "branches": [
+        "main"
+      ],
+      "firstCommit": "2026-11-25",
+      "lastCommit": "2026-11-25"
+    },
+    {
+      "name": "Arcane",
+      "url": "https://github.com/DhruvMalviya0/Arcane",
+      "description": "🏠 Property Search Portal (Delhi)  A centralized React/Express platform for property verification in Delhi. It features a color-coded status system for mortgage detection (CERSAI simulation), title clarity checks, and PDF report generation. Built with Tailwind CSS and shadcn/ui, it maps mock data to simulate government database integration ",
+      "language": "JavaScript",
+      "homepage": "https://arcane1.netlify.app/",
+      "commits": 7,
+      "branches": [
+        "main"
+      ],
+      "firstCommit": "2025-04-30",
+      "lastCommit": "2026-07-19"
+    },
+    {
+      "name": "Butterfly",
+      "url": "https://github.com/DhruvMalviya0/Butterfly",
+      "description": "",
+      "language": "TypeScript",
+      "homepage": "",
+      "commits": 10,
+      "branches": [
+        "feature/ai-resume-generator",
+        "feature/db-and-tracker-sync",
+        "feature/frontend-crm-dashboard",
+        "feature/scraper-and-scam-filter",
+        "main"
+      ],
+      "firstCommit": "2026-05-24",
+      "lastCommit": "2026-07-01"
+    },
+    {
+      "name": "Desktop-AI-Assistant",
+      "url": "https://github.com/DhruvMalviya0/Desktop-AI-Assistant",
+      "description": "",
+      "language": "C#",
+      "homepage": "",
+      "commits": 2,
+      "branches": [
+        "main"
+      ],
+      "firstCommit": "2026-04-16",
+      "lastCommit": "2026-07-27"
+    },
+    {
+      "name": "DG-Production",
+      "url": "https://github.com/DhruvMalviya0/DG-Production",
+      "description": "",
+      "language": "JavaScript",
+      "homepage": "",
+      "commits": 7,
+      "branches": [
+        "feature/ecommerce-store"
+      ],
+      "firstCommit": "2026-06-06",
+      "lastCommit": "2026-06-06"
+    },
+    {
+      "name": "Frontend-SIH",
+      "url": "https://github.com/DhruvMalviya0/Frontend-SIH",
+      "description": "Detects oil spills from Synthetic Aperture Radar (SAR) satellite images using a trained U-Net segmentation model, then correlates spill location/timing with real-time AIS vessel data to flag the most likely responsible vessel. Built for SIH26143.",
+      "language": "JavaScript",
+      "homepage": "https://triton-watch.dhruvnotfoundlol.workers.dev/",
+      "combines": [
+        "Team-Singularity"
+      ],
+      "commits": 16,
+      "branches": [
+        "Team-Singularity/main",
+        "feat/ui-architecture-routing",
+        "main"
+      ],
+      "firstCommit": "2026-08-25",
+      "lastCommit": "2026-09-10"
+    },
+    {
+      "name": "Mafia-game",
+      "url": "https://github.com/DhruvMalviya0/Mafia-game",
+      "description": "",
+      "language": "TypeScript",
+      "homepage": "https://mafia-game-chi.vercel.app",
+      "commits": 1,
+      "branches": [
+        "main"
+      ],
+      "firstCommit": "2026-03-23",
+      "lastCommit": "2026-03-23"
+    },
+    {
+      "name": "MorphOS-Media",
+      "url": "https://github.com/DhruvMalviya0/MorphOS-Media",
+      "description": "",
+      "language": "TypeScript",
+      "homepage": "",
+      "commits": 45,
+      "branches": [
+        "Manga-animations",
+        "develop",
+        "feature/layer-editor",
+        "feature/new-features",
+        "feature/phase1-gatekeeper",
+        "feature/phase2-tauri-shell",
+        "feature/phase3-photo-engine",
+        "feature/phase4-audio-suite",
+        "feature/real-photo-generation",
+        "main",
+        "optimizing"
+      ],
+      "firstCommit": "2026-06-07",
+      "lastCommit": "2026-09-03"
+    },
+    {
+      "name": "nand2tetris-Part1",
+      "url": "https://github.com/DhruvMalviya0/nand2tetris-Part1",
+      "description": "",
+      "language": "Scilab",
+      "homepage": "",
+      "commits": 22,
+      "branches": [
+        "main"
+      ],
+      "firstCommit": "2024-08-21",
+      "lastCommit": "2024-08-27"
+    },
+    {
+      "name": "openenv-customer-support",
+      "url": "https://github.com/DhruvMalviya0/openenv-customer-support",
+      "description": "",
+      "language": "Python",
+      "homepage": "",
+      "commits": 15,
+      "branches": [
+        "main"
+      ],
+      "firstCommit": "2026-03-26",
+      "lastCommit": "2026-04-07"
+    },
+    {
+      "name": "patient",
+      "url": "https://github.com/DhruvMalviya0/patient",
+      "description": "",
+      "language": "TypeScript",
+      "homepage": "https://healthlab-one.vercel.app",
+      "commits": 13,
+      "branches": [
+        "master"
+      ],
+      "firstCommit": "2025-08-05",
+      "lastCommit": "2025-08-06"
+    },
+    {
+      "name": "Pivot",
+      "url": "https://github.com/DhruvMalviya0/Pivot",
+      "description": "",
+      "language": "JavaScript",
+      "homepage": "",
+      "commits": 4,
+      "branches": [
+        "main"
+      ],
+      "firstCommit": "2026-03-14",
+      "lastCommit": "2026-07-01"
+    },
+    {
+      "name": "Portfolio",
+      "url": "https://github.com/DhruvMalviya0/Portfolio",
+      "description": "A fully interactive 3D portfolio built as a particle-based solar system. Every object — sun, planets, orbits, stars — is rendered as a dense point cloud using Three.js. Scroll through the solar system to explore sections of my work, with particles morphing between orbital spheres and UI layouts.",
+      "language": "TypeScript",
+      "homepage": "https://dhruvmalviya.vercel.app/",
+      "commits": 21,
+      "branches": [
+        "feature/projects-expansion",
+        "main"
+      ],
+      "firstCommit": "2026-03-13",
+      "lastCommit": "2026-10-12"
+    },
+    {
+      "name": "Portfolio-v2",
+      "url": "https://github.com/DhruvMalviya0/Portfolio-v2",
+      "description": "",
+      "language": "TypeScript",
+      "homepage": "",
+      "commits": 19,
+      "branches": [
+        "claude/friendly-johnson-zpaszq",
+        "deploy",
+        "main",
+        "phase-2-animation",
+        "testing-ui"
+      ],
+      "firstCommit": "2026-06-22",
+      "lastCommit": "2026-10-12"
+    },
+    {
+      "name": "Snake-game",
+      "url": "https://github.com/DhruvMalviya0/Snake-game",
+      "description": "🐍 Snake Game (Python)  A polished Pygame implementation of the classic arcade game. It features sprite-based rendering for smooth animations, directional head/tail assets, and collision logic for walls and self. Includes a score tracker, \"crunch\" sound effects, and optimized movement mechanics for a modern feel.",
+      "language": "HTML",
+      "homepage": "https://snake-game-xi-six.vercel.app",
+      "commits": 7,
+      "branches": [
+        "main"
+      ],
+      "firstCommit": "2025-02-23",
+      "lastCommit": "2025-02-23"
+    },
+    {
+      "name": "Snake-Sprint",
+      "url": "https://github.com/DhruvMalviya0/Snake-Sprint",
+      "description": "",
+      "language": "HTML",
+      "homepage": "",
+      "commits": 13,
+      "branches": [
+        "alpha",
+        "beta",
+        "main"
+      ],
+      "firstCommit": "2025-02-23",
+      "lastCommit": "2025-07-24"
+    },
+    {
+      "name": "Solar-System",
+      "url": "https://github.com/DhruvMalviya0/Solar-System",
+      "description": "🪐 Solar System Ray Tracer  A C++17/OpenGL simulation featuring a hybrid Ray Tracing and Phong renderer. It uses multithreading to decouple Newtonian physics from 3D rendering, simulating a sun, eight planets, and a procedural asteroid belt with real-time orbital mechanics and interactive camera controls.",
+      "language": "C",
+      "homepage": "",
+      "commits": 3,
+      "branches": [
+        "main"
+      ],
+      "firstCommit": "2025-10-16",
+      "lastCommit": "2026-04-07"
+    },
+    {
+      "name": "Stickr",
+      "url": "https://github.com/DhruvMalviya0/Stickr",
+      "description": "",
+      "language": "Dart",
+      "homepage": "",
+      "commits": 1,
+      "branches": [
+        "main"
+      ],
+      "firstCommit": "2026-04-07",
+      "lastCommit": "2026-04-07"
+    },
+    {
+      "name": "time-series-demand-forecast",
+      "url": "https://github.com/DhruvMalviya0/time-series-demand-forecast",
+      "description": "",
+      "language": "Jupyter Notebook",
+      "homepage": "",
+      "commits": 6,
+      "branches": [
+        "main"
+      ],
+      "firstCommit": "2026-03-17",
+      "lastCommit": "2026-03-17"
+    },
+    {
+      "name": "trusora-showcase",
+      "url": "https://github.com/DhruvMalviya0/trusora-showcase",
+      "description": "Public product showcase for Trusora, an internship and company legitimacy verification platform. Documentation and visuals only; source code is private.",
+      "language": "",
+      "homepage": "",
+      "commits": 2,
+      "branches": [
+        "main"
+      ],
+      "firstCommit": "2026-11-25",
+      "lastCommit": "2026-11-25"
+    },
+    {
+      "name": "Virtual-Mouse",
+      "url": "https://github.com/DhruvMalviya0/Virtual-Mouse",
+      "description": "This project is a hands-free gesture-controlled HCI system using Python and computer vision. It tracks hand landmarks via webcam and maps the index finger to screen movement, enabling cursor control and clicks through gestures. It improves accessibility, hygiene, and offers an innovative mouse alternative for a more intuitive, immersive experience.",
+      "language": "Python",
+      "homepage": "",
+      "combines": [
+        "Hill-Climb-racing-using-hand-gestures"
+      ],
+      "commits": 7,
+      "branches": [
+        "Hill-Climb-racing-using-hand-gestures/main",
+        "test"
+      ],
+      "firstCommit": "2025-11-24",
+      "lastCommit": "2025-11-25"
+    }
+  ]
+}

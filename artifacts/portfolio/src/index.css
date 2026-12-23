@@ -1,24 +1,53 @@
-@import url('https://fonts.googleapis.com/css2?family=Doto:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Codystar&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+
+:root {
+  --font-body: 'Space Grotesk', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-display: 'Codystar', 'Space Grotesk', sans-serif;
+  /* Tuned to read the same on OLED, mini LED and IPS: a near-black (not pure
+     black) ground and off-white text limit glow and smearing on OLED and mini
+     LED, while solid surfaces and light greys survive IPS backlight haze. */
+  --bg: #04050c;
+  --text: #eef1f8;
+  --text-2: #d6dbe8;
+  --text-3: #b4bbcd;
+  --surface: rgba(12, 14, 26, 0.94);
+  --edge: rgba(255, 255, 255, 0.16);
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --text: #fff;
+    --text-2: #fff;
+    --text-3: #e4e8f4;
+    --surface: #000;
+    --edge: rgba(255, 255, 255, 0.5);
+  }
+}
+
+/* Type grows on large and 4K screens, and still follows the browser's text setting. */
+html {
+  font-size: clamp(100%, calc(0.42vw + 0.625rem), 137.5%);
+}
 
 * {
   margin: 0;
   padding: 0;
   box-sizing: border-box;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
 }
 
 html, body {
-  background: #02020a;
-  color: #f6f8ff;
+  background: var(--bg);
+  color: var(--text);
   cursor: none;
   overflow-x: hidden;
-  font-family: 'Doto', sans-serif;
-  font-weight: 600;
+  /* clip, unlike hidden, leaves the window as the scroller, so touch snapping works. */
+  overflow-x: clip;
+  font-family: var(--font-body);
+  font-weight: 400;
 }
 
 body {
-  color: rgba(255, 255, 255, 0.88);
+  color: var(--text);
 }
 
 canvas {
@@ -33,7 +62,7 @@ canvas {
   width: 4px;
 }
 ::-webkit-scrollbar-track {
-  background: #02020a;
+  background: var(--bg);
 }
 ::-webkit-scrollbar-thumb {
   background: rgba(255,255,255,0.15);
@@ -51,14 +80,14 @@ canvas {
   gap: 0.5rem;
   padding: 0.6rem 1.25rem;
   border-radius: 9999px;
-  border: 1px solid rgba(255,255,255,0.15);
-  background: rgba(255,255,255,0.05);
-  color: rgba(255,255,255,0.88);
+  border: 1px solid rgba(255,255,255,0.28);
+  background: rgba(14,16,28,0.9);
+  color: var(--text);
   text-decoration: none;
-  font-family: 'Doto', sans-serif;
-  font-weight: 700;
-  font-size: 15px;
-  letter-spacing: 0.05em;
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 0.9375rem;
+  letter-spacing: 0.01em;
   backdrop-filter: blur(8px);
   transition: all 0.25s ease;
   cursor: none;
@@ -67,7 +96,7 @@ canvas {
 .hero-link:hover {
   background: rgba(255,255,255,0.1);
   border-color: rgba(255,255,255,0.3);
-  color: #fff;
+  color: var(--text);
 }
 
 .section-inner {
@@ -80,11 +109,11 @@ canvas {
 
 .skill-label {
   display: block;
-  font-family: 'Doto', sans-serif;
+  font-family: var(--font-body);
   font-weight: 700;
-  font-size: 0.7rem;
-  letter-spacing: 0.1em;
-  color: rgba(255,255,255,0.55);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  color: var(--text-3);
   margin-bottom: 0.4rem;
   text-transform: uppercase;
 }
@@ -99,13 +128,13 @@ canvas {
   display: inline-block;
   padding: 0.25rem 0.75rem;
   border-radius: 9999px;
-  border: 1px solid rgba(255,255,255,0.25);
-  background: rgba(255,255,255,0.06);
-  color: rgba(255,255,255,0.88);
-  font-family: 'Doto', sans-serif;
-  font-weight: 600;
-  font-size: 14px;
-  letter-spacing: 0.03em;
+  border: 1px solid rgba(255,255,255,0.22);
+  background: rgba(255,255,255,0.08);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-weight: 500;
+  font-size: 0.875rem;
+  letter-spacing: 0;
   transition: all 0.2s;
 }
 
@@ -123,12 +152,12 @@ canvas {
   border-radius: 9999px;
   border: 1px solid rgba(255,255,255,0.15);
   background: rgba(255,255,255,0.06);
-  color: rgba(255,255,255,0.95);
+  color: var(--text);
   text-decoration: none;
-  font-family: 'Doto', sans-serif;
-  font-weight: 700;
+  font-family: var(--font-body);
+  font-weight: 600;
   font-size: 0.9rem;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.01em;
   backdrop-filter: blur(8px);
   transition: all 0.25s ease;
   cursor: none;
@@ -137,7 +166,7 @@ canvas {
 .contact-btn:hover {
   background: rgba(255,255,255,0.12);
   border-color: rgba(255,255,255,0.3);
-  color: #fff;
+  color: var(--text);
   transform: translateY(-2px);
 }
 
@@ -210,21 +239,24 @@ canvas {
   gap: 8px;
   z-index: 200;
   color: rgba(255,255,255,0.75);
-  font-size: 12px;
+  font-size: 0.75rem;
   pointer-events: auto;
 }
 
 .section-inner h2,
 .static-portfolio section h2 {
-  font-size: 52px !important;
-  color: rgba(255,255,255,0.92) !important;
+  font-size: 2.5rem !important;
+  color: var(--text) !important;
+  line-height: 1.15;
+  margin-bottom: 0.9rem;
+  letter-spacing: -0.01em;
 }
 
 .section-inner > p,
 .section-inner > ul > li {
-  font-size: 18px !important;
-  line-height: 1.85;
-  color: rgba(255,255,255,0.78) !important;
+  font-size: 1.0625rem !important;
+  line-height: 1.7;
+  color: var(--text-2) !important;
 }
 
 .nav-dots-container {
@@ -364,66 +396,6 @@ canvas {
 }
 
 @media (max-width: 768px) {
-  .hero-name {
-    font-size: clamp(32px, 10vw, 64px) !important;
-    text-align: center;
-    padding: 0 16px;
-  }
-
-  .hero-subtitle {
-    font-size: clamp(12px, 3.5vw, 18px) !important;
-    text-align: center;
-    padding: 0 24px;
-  }
-
-  .hero-links {
-    flex-direction: column;
-    gap: 10px !important;
-    align-items: center;
-    width: 100%;
-  }
-
-  .hero-links a {
-    width: 80%;
-    text-align: center;
-    justify-content: center;
-    min-height: 40px;
-  }
-
-  .section-overlay {
-    width: 90vw !important;
-    max-width: 420px;
-    padding: 20px 16px !important;
-    margin: 0 auto;
-    font-size: 14px;
-  }
-
-  .section-heading,
-  .section-overlay .section-inner h2 {
-    font-size: clamp(22px, 6vw, 36px) !important;
-  }
-
-  .section-body,
-  .section-overlay .section-inner > p,
-  .section-overlay .section-inner > ul > li {
-    font-size: 13px !important;
-    line-height: 1.6 !important;
-  }
-
-  .skills-grid,
-  .tags {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    justify-content: center;
-  }
-
-  .skill-pill,
-  .tag {
-    font-size: 11px !important;
-    padding: 4px 10px !important;
-  }
-
   .nav-wrapper {
     display: none !important;
   }
@@ -444,7 +416,7 @@ canvas {
     background: rgba(0, 0, 0, 0.5);
     border: 1px solid rgba(255, 255, 255, 0.2);
     color: rgba(255, 255, 255, 0.9);
-    font-size: 11px;
+    font-size: 0.6875rem;
     letter-spacing: 0.12em;
     text-transform: uppercase;
     backdrop-filter: blur(8px);
@@ -520,52 +492,89 @@ canvas {
   position: fixed;
   top: 50%;
   left: 50%;
-  transform: translate(-50%, -50%);
+  /* --depth and --lift are set every frame from the scroll position. */
+  transform: translate(-50%, calc(-50% + var(--lift, 0px))) scale(var(--depth, 1));
   z-index: 10;
   opacity: 0;
   pointer-events: none;
-  width: min(580px, 88vw);
-  padding: 2rem;
-  transition: opacity 0.5s ease;
+  width: min(40rem, 90vw);
 }
 
-/* The overlay is transparent over the planet; a soft shadow keeps body text legible. */
-.section-overlay .pd-problem,
-.section-overlay .pd-tagline,
-.section-overlay .pd-highlights li,
-.section-overlay .section-inner > p,
-.section-overlay .section-inner > ul > li {
-  text-shadow: 0 1px 3px rgba(0,0,0,0.95), 0 0 12px rgba(0,0,0,0.85);
+/* IPS panels lift dark greys, so text sits on a surface, not on the moving scene. */
+.section-overlay .overlay-scroll {
+  padding: 1.75rem 2rem;
+  border-radius: 20px;
+  border: 1px solid var(--edge);
+  background: var(--surface);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6);
+}
+
+.section-overlay--none .overlay-scroll {
+  display: none;
+}
+
+/* Once a section arrives, its parts step forward one after another. */
+.section-overlay .section-inner:not(.featured-project) > *,
+.section-overlay .pd-body > * {
+  opacity: 0;
+  transform: translateY(26px) scale(0.95);
+}
+
+.section-overlay.is-arrived .section-inner:not(.featured-project) > *,
+.section-overlay.is-arrived .pd-body > * {
+  opacity: 1;
+  transform: none;
+  transition: opacity 0.45s ease, transform 0.6s cubic-bezier(0.2, 0.9, 0.25, 1.15);
+}
+
+.section-overlay.is-arrived :is(.section-inner:not(.featured-project), .pd-body) > :nth-child(2) { transition-delay: 0.07s; }
+.section-overlay.is-arrived :is(.section-inner:not(.featured-project), .pd-body) > :nth-child(3) { transition-delay: 0.14s; }
+.section-overlay.is-arrived :is(.section-inner:not(.featured-project), .pd-body) > :nth-child(4) { transition-delay: 0.21s; }
+.section-overlay.is-arrived :is(.section-inner:not(.featured-project), .pd-body) > :nth-child(n + 5) { transition-delay: 0.28s; }
+
+/* Wide screens: the featured card steps aside so its planet shows next to it. */
+@media (min-width: 1100px) {
+  .section-overlay.section-overlay--featured-morphos,
+  .section-overlay.section-overlay--featured-raytracer {
+    left: 31%;
+    width: min(38.75rem, 48vw);
+  }
+}
+
+/* A soft dark pool behind the hero keeps planets from cutting through the name. */
+#hero {
+  position: relative;
+  isolation: isolate;
+}
+
+#hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(ellipse 48% 24% at 50% 49%, rgba(2, 2, 10, 0.78) 45%, rgba(2, 2, 10, 0) 100%);
 }
 
 .section-overlay--projects {
-  width: min(900px, 92vw);
+  width: min(58.75rem, 92vw);
 }
 
 .overlay-scroll {
   max-height: 84vh;
+  max-height: 84dvh;
   overflow-y: auto;
-  padding-right: 4px;
 }
 
 /* The hub grid scrolls on its own; the wrapper must not. */
 .section-overlay--projects .overlay-scroll {
   max-height: none;
   overflow: visible;
-  padding-right: 0;
-}
-
-@media (pointer: coarse) {
-  /* Touch: don't chain scroll into the page; the swipe handler moves sections. */
-  .scroll-contain {
-    overscroll-behavior: contain;
-  }
 }
 
 .section-title {
   font-weight: 700;
   margin-bottom: 1rem;
-  color: #fff;
+  color: var(--text);
   line-height: 1.1;
 }
 
@@ -574,11 +583,11 @@ canvas {
 }
 
 .meta-text {
-  font-family: 'Doto', sans-serif;
-  font-weight: 700;
-  font-size: 0.78rem;
-  color: rgba(255,255,255,0.66);
-  letter-spacing: 0.04em;
+  font-family: var(--font-body);
+  font-weight: 500;
+  font-size: 0.85rem;
+  color: var(--text-3);
+  letter-spacing: 0;
 }
 
 .exp-head {
@@ -596,7 +605,7 @@ canvas {
 
 .section-inner > ul {
   padding-left: 1.25rem;
-  line-height: 2.1;
+  line-height: 1.7;
 }
 
 .section-inner > ul.plain-list {
@@ -613,8 +622,8 @@ canvas {
 }
 
 .section-inner > p.contact-lead {
-  font-size: 0.95rem !important;
-  font-weight: 700;
+  font-size: 1.05rem !important;
+  font-weight: 500;
   margin-bottom: 2rem;
 }
 
@@ -640,11 +649,11 @@ canvas {
    ════════════════════════════════════════════════════════════════ */
 
 .section-inner > p.hub-sub {
-  font-size: 0.85rem !important;
-  font-weight: 700;
-  letter-spacing: 0.05em;
+  font-size: 0.95rem !important;
+  font-weight: 500;
+  letter-spacing: 0;
   margin: -0.5rem 0 1rem;
-  color: rgba(255,255,255,0.66) !important;
+  color: var(--text-3) !important;
 }
 
 .hub-filters {
@@ -662,11 +671,11 @@ canvas {
   border-radius: 9999px;
   border: 1px solid rgba(255,255,255,0.18);
   background: rgba(255,255,255,0.05);
-  color: rgba(255,255,255,0.82);
-  font-family: 'Doto', sans-serif;
-  font-weight: 700;
-  font-size: 13px;
-  letter-spacing: 0.04em;
+  color: var(--text-2);
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 0.8125rem;
+  letter-spacing: 0;
   backdrop-filter: blur(8px);
   cursor: none;
   transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
@@ -674,19 +683,18 @@ canvas {
 
 .filter-chip:hover {
   border-color: rgba(255,255,255,0.32);
-  color: #fff;
+  color: var(--text);
 }
 
 .filter-chip[aria-pressed="true"] {
-  background: rgba(216,90,48,0.18);
+  background: rgba(216,90,48,0.34);
   border-color: rgba(216,90,48,0.6);
-  color: #fff;
-  text-shadow: 0 0 12px rgba(216,90,48,0.7);
+  color: var(--text);
 }
 
 .filter-count {
-  font-size: 11px;
-  color: rgba(255,255,255,0.55);
+  font-size: 0.6875rem;
+  color: var(--text-3);
 }
 
 .hub-grid {
@@ -696,13 +704,35 @@ canvas {
 }
 
 .hub-grid--contained {
-  max-height: calc(84vh - 210px);
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
   padding: 4px 6px 28px 2px;
   /* Fade the bottom edge so it reads as scrollable */
   mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
 }
+
+.section-overlay--projects .overlay-scroll,
+.section-overlay--projects .projects-hub {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.section-overlay--projects .overlay-scroll {
+  height: 84vh;
+  height: 84dvh;
+}
+
+.section-overlay--projects .projects-hub {
+  flex: 1;
+}
+
+.hub-grid {
+  align-content: start;
+}
+
 
 .project-card {
   --accent: #EF9F27;
@@ -716,9 +746,7 @@ canvas {
   text-align: left;
   border-radius: 14px;
   border: 1px solid color-mix(in srgb, var(--accent) 38%, rgba(255,255,255,0.12));
-  background: rgba(8, 8, 20, 0.82);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: #0e101d;
   color: inherit;
   font-family: inherit;
   cursor: none;
@@ -741,25 +769,24 @@ canvas {
 }
 
 .pc-featured {
-  font-family: 'Doto', sans-serif;
-  font-size: 11px;
+  font-family: var(--font-body);
+  font-size: 0.6875rem;
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.02em;
   color: var(--accent);
 }
 
 .pc-title {
   font-size: 1.15rem;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.2;
-  color: #fff;
-  text-shadow: 0 0 18px color-mix(in srgb, var(--accent) 55%, transparent);
+  color: var(--text);
 }
 
 .pc-tagline {
-  font-size: 0.86rem;
+  font-size: 0.9rem;
   line-height: 1.5;
-  color: rgba(255,255,255,0.76);
+  color: var(--text-2);
 }
 
 .pc-tags {
@@ -771,12 +798,12 @@ canvas {
 }
 
 .tag.tag--sm {
-  font-size: 12px;
+  font-size: 0.75rem;
   padding: 0.15rem 0.55rem;
 }
 
 .tag.tag--more {
-  color: rgba(255,255,255,0.66);
+  color: var(--text-3);
   border-style: dashed;
 }
 
@@ -788,8 +815,8 @@ canvas {
   gap: 0.35rem;
   padding: 0.12rem 0.55rem;
   border-radius: 9999px;
-  font-family: 'Doto', sans-serif;
-  font-size: 11px;
+  font-family: var(--font-body);
+  font-size: 0.6875rem;
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -852,33 +879,32 @@ canvas {
 }
 
 .pd-eyebrow {
-  font-family: 'Doto', sans-serif;
+  font-family: var(--font-body);
   font-size: 0.75rem;
-  font-weight: 800;
-  letter-spacing: 0.14em;
+  font-weight: 700;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--accent);
 }
 
 .pd-title {
   font-size: clamp(1.7rem, 3.2vw, 2.4rem);
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.08;
-  color: #fff;
-  text-shadow: 0 0 30px color-mix(in srgb, var(--accent) 55%, transparent);
+  color: var(--text);
 }
 
 /* Featured planets: the project title is the section heading (beats the 52px h2 rule) */
 .section-inner .pd-title,
 .static-portfolio section .pd-title {
   font-size: clamp(1.8rem, 4vw, 2.6rem) !important;
-  color: #fff !important;
+  color: var(--text) !important;
 }
 
 .pd-tagline {
-  font-size: 0.98rem;
+  font-size: 1.02rem;
   line-height: 1.55;
-  color: rgba(255,255,255,0.8);
+  color: var(--text-2);
 }
 
 .pd-meta {
@@ -889,10 +915,10 @@ canvas {
 }
 
 .pd-meta-text {
-  font-family: 'Doto', sans-serif;
-  font-size: 0.8rem;
-  font-weight: 700;
-  color: rgba(255,255,255,0.7);
+  font-family: var(--font-body);
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--text-3);
 }
 
 .pd-hackathon {
@@ -907,43 +933,43 @@ canvas {
 }
 
 .pd-hackathon dt {
-  font-family: 'Doto', sans-serif;
-  font-size: 0.66rem;
+  font-family: var(--font-body);
+  font-size: 0.72rem;
   font-weight: 800;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: rgba(255,255,255,0.6);
+  color: var(--text-3);
 }
 
 .pd-hackathon dd {
   font-size: 0.88rem;
-  font-weight: 700;
-  color: rgba(255,255,255,0.92);
+  font-weight: 600;
+  color: var(--text);
 }
 
 .pd-note {
   font-size: 0.82rem;
-  font-weight: 700;
+  font-weight: 500;
   padding: 0.3rem 0.7rem;
   border-radius: 8px;
   border: 1px dashed color-mix(in srgb, var(--accent) 60%, transparent);
-  color: rgba(255,255,255,0.86);
+  color: var(--text);
 }
 
 .pd-label {
-  font-family: 'Doto', sans-serif;
-  font-size: 0.72rem;
+  font-family: var(--font-body);
+  font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: rgba(255,255,255,0.6);
+  color: var(--text-3);
   margin-bottom: 0.45rem;
 }
 
 .pd-problem {
-  font-size: 0.98rem;
+  font-size: 1rem;
   line-height: 1.65;
-  color: rgba(255,255,255,0.84);
+  color: var(--text-2);
 }
 
 .pd-highlights {
@@ -954,9 +980,9 @@ canvas {
 }
 
 .pd-highlights li {
-  font-size: 0.93rem;
+  font-size: 0.95rem;
   line-height: 1.6;
-  color: rgba(255,255,255,0.84);
+  color: var(--text-2);
 }
 
 .pd-highlights li::marker {
@@ -976,7 +1002,7 @@ canvas {
 }
 
 .pd-section .tag {
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 
 .pd-links {
@@ -1012,13 +1038,11 @@ canvas {
   top: 0;
   right: 0;
   bottom: 0;
-  width: min(560px, 94vw);
+  width: min(35rem, 94vw);
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 3.25rem 2rem 2.5rem;
-  background: rgba(10, 10, 24, 0.72);
-  backdrop-filter: blur(18px) saturate(1.2);
-  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  background: rgba(10,12,22,0.97);
   border-left: 1px solid color-mix(in srgb, var(--accent) 45%, rgba(255,255,255,0.12));
   box-shadow: -20px 0 60px color-mix(in srgb, var(--accent) 16%, transparent);
   transform: translateX(100%);
@@ -1038,7 +1062,7 @@ canvas {
   border: 1px solid rgba(255,255,255,0.22);
   background: rgba(255,255,255,0.06);
   color: rgba(255,255,255,0.9);
-  font-size: 15px;
+  font-size: 0.9375rem;
   line-height: 1;
   cursor: none;
   transition: background 0.2s ease, border-color 0.2s ease;
@@ -1050,25 +1074,17 @@ canvas {
 }
 
 @media (max-width: 768px) {
-  .overlay-scroll {
-    max-height: 70vh;
-  }
-
-  .hub-grid {
+    .hub-grid {
     grid-template-columns: 1fr;
   }
 
-  .hub-grid--contained {
-    max-height: calc(70vh - 190px);
-  }
-
   .filter-chip {
-    font-size: 11px;
+    font-size: 0.78125rem;
     padding: 0.3rem 0.65rem;
   }
 
   .section-inner > p.hub-sub {
-    font-size: 0.75rem !important;
+    font-size: 0.85rem !important;
   }
 
   .pd-panel {
@@ -1076,7 +1092,8 @@ canvas {
     left: 0;
     width: 100%;
     max-height: 86vh;
-    padding: 2.75rem 1.1rem 2rem;
+    max-height: 86dvh;
+    padding: 2.75rem 1.1rem calc(2rem + env(safe-area-inset-bottom));
     border-left: none;
     border-top: 1px solid color-mix(in srgb, var(--accent) 45%, rgba(255,255,255,0.12));
     border-radius: 18px 18px 0 0;
@@ -1098,11 +1115,11 @@ canvas {
 
   .pd-highlights li,
   .pd-problem {
-    font-size: 0.88rem;
+    font-size: 0.93rem;
   }
 
   .featured-project .pd-highlights li {
-    font-size: 0.82rem;
+    font-size: 0.9rem;
   }
 }
 
@@ -1129,8 +1146,10 @@ canvas {
   .filter-chip,
   .pd-panel,
   .pd-backdrop,
-  .section-overlay {
+  .section-overlay .section-inner > *,
+  .section-overlay .pd-body > * {
     transition: none !important;
+    transform: none !important;
   }
   .project-card:hover,
   .project-card:focus-visible {
@@ -1139,4 +1158,219 @@ canvas {
   .status-pill--active .status-dot {
     animation: none;
   }
+}
+
+/* ════════════════════════════════════════════════════════════════
+   Responsive layout
+   ════════════════════════════════════════════════════════════════ */
+
+/* svh stays the same while a phone's toolbars slide in and out. */
+.scroll-section {
+  height: 100vh;
+  height: 100svh;
+}
+
+.scroll-section:last-child {
+  min-height: 100vh;
+  min-height: 100lvh;
+}
+
+#hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 0 1rem;
+  pointer-events: none;
+}
+
+.hero-name {
+  font-family: var(--font-display);
+  font-size: clamp(2rem, min(9vw, 15vh), 6rem);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: var(--text);
+  margin-bottom: 0.75rem;
+}
+
+.hero-subtitle {
+  font-size: clamp(0.9rem, 2.4vw, 1.25rem);
+  font-weight: 500;
+  color: var(--text-2);
+  margin-bottom: 2rem;
+}
+
+.hero-links {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.hero-caption {
+  margin-top: 1.5rem;
+  font-size: 0.875rem;
+  color: var(--text-3);
+}
+
+/* Touch screens: the browser's own scrolling, resting on one section per swipe. */
+html.touch-snap {
+  scroll-snap-type: y mandatory;
+}
+
+html.touch-snap .scroll-section {
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+
+@media (pointer: coarse) {
+  .hero-link { min-height: 2.75rem; }
+  .filter-chip { min-height: 2.25rem; }
+  .pd-close { width: 44px; height: 44px; }
+  /* A finger-sized target around each small dot. */
+  .nav-dot::after { content: ''; position: absolute; inset: -5px -12px; }
+}
+
+/* Phones held upright: cards rest at the bottom, leaving the planets in view above. */
+@media (max-width: 600px) {
+  .section-overlay,
+  .section-overlay.section-overlay--projects {
+    top: auto;
+    bottom: calc(3.75rem + env(safe-area-inset-bottom));
+    width: calc(100vw - 1.25rem);
+    transform: translate(-50%, var(--lift, 0px)) scale(var(--depth, 1));
+    transform-origin: bottom center;
+  }
+
+  .section-overlay .overlay-scroll {
+    max-height: 62vh;
+    max-height: 62svh;
+    padding: 1.1rem 1rem;
+  }
+
+  .section-overlay--projects .overlay-scroll {
+    height: 76vh;
+    height: 76svh;
+    max-height: none;
+  }
+
+  .hero-links {
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    gap: 0.625rem !important;
+  }
+
+  .hero-link {
+    width: min(18rem, 82vw);
+    justify-content: center;
+  }
+
+  /* One swipeable row instead of four wrapped ones. */
+  .hub-filters {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    flex-shrink: 0;
+    padding-bottom: 0.25rem;
+    scrollbar-width: none;
+  }
+
+  .filter-chip {
+    flex-shrink: 0;
+  }
+}
+
+/* Upright screens: name at the top, the system below (matches the camera). */
+@media (max-aspect-ratio: 4/5) {
+  #hero {
+    justify-content: flex-start;
+    padding-top: 11vh;
+    padding-top: 11svh;
+  }
+
+  #hero::before {
+    background: radial-gradient(ellipse 80% 30% at 50% 28%, rgba(2, 2, 10, 0.62) 35%, rgba(2, 2, 10, 0) 100%);
+  }
+}
+
+/* Phones held sideways and other very short windows. */
+@media (max-height: 520px) {
+  .hero-name { margin-bottom: 0.25rem; }
+  .hero-subtitle { margin-bottom: 0.875rem; }
+  .hero-caption { margin-top: 0.75rem; }
+
+  .section-overlay .overlay-scroll,
+  .section-overlay--projects .overlay-scroll {
+    max-height: 90vh;
+    max-height: 90svh;
+    padding: 0.875rem 1.1rem;
+  }
+
+  .section-overlay--projects .overlay-scroll {
+    height: 90svh;
+  }
+
+  .section-overlay .section-inner h2 {
+    font-size: 1.5rem !important;
+    margin-bottom: 0.4rem;
+  }
+
+  .section-overlay--projects .hub-sub { display: none; }
+
+  .section-overlay--projects .hub-filters {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    flex-shrink: 0;
+    margin-bottom: 0.5rem;
+  }
+
+  .nav-wrapper,
+  .arrows-wrapper,
+  .swipe-hint {
+    display: none !important;
+  }
+}
+
+/* ════════════════════════════════════════════════════════════════
+   Titles: Codystar, whose letters are drawn in dots. Descriptions stay
+   in the plain body face. Last in the file so it wins over the rules above.
+   ════════════════════════════════════════════════════════════════ */
+
+.hero-name,
+.section-inner h2,
+.static-portfolio section h2,
+.section-inner .pd-title,
+.static-portfolio section .pd-title,
+.pd-title,
+.pc-title,
+.exp-org,
+.pd-label {
+  font-family: var(--font-display);
+  /* Only one weight is loaded; a faked bold would smear the dots together. */
+  font-weight: 400;
+  font-synthesis: none;
+  text-shadow: none;
+  /* Fattens each dot, so the letters hold up on IPS panels and small screens. */
+  -webkit-text-stroke: 0.028em currentColor;
+}
+
+.pc-title,
+.exp-org {
+  font-size: 1.6rem;
+}
+
+.pd-label {
+  font-size: 1.5rem;
+  letter-spacing: 0.04em;
+  color: var(--text);
+  -webkit-text-stroke-width: 0.04em;
+}
+
+.filter-chip {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.hub-filters {
+  scrollbar-width: none;
 }

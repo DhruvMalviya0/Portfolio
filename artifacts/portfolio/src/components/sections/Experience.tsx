@@ -5,7 +5,7 @@ export function Experience({ accent }: { accent: string }) {
     <div className="section-inner">
       <SectionHeading accent={accent}>Experience</SectionHeading>
       <div className="exp-head">
-        <span className="exp-org" style={{ color: accent }}>Kalvium Work Integration</span>
+        <span className="exp-org" style={{ color: `color-mix(in srgb, ${accent} 45%, white)` }}>Kalvium Work Integration</span>
         <span className="meta-text">Full-Stack Developer · Jan 2026–Present</span>
       </div>
       <ul>

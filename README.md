@@ -10,41 +10,43 @@ https://dhruvmalviya.vercel.app/
 
 ---
 
+## 🔄 GitHub sync
+
+Every planet is a project. Its size follows the project's commits, counted once each across all public branches, and each extra branch appears as a moon. Older projects orbit closer to the sun.
+
+- **Automatic:** `.github/workflows/sync-github.yml` runs daily (or from the Actions tab) and commits `artifacts/portfolio/src/data/github.json` when something changes.
+- **By hand:** `node artifacts/portfolio/scripts/sync-github.mjs` (needs Node 20.11+ and git; no token required).
+- **Choosing repos:** edit `artifacts/portfolio/github.config.json`. On GitHub, the topic `portfolio` forces a repo in and `portfolio-hide` keeps it out. Forks and coursework are left out by default.
+- **Project text:** hand-written entries live in `src/data/projects.ts`; any other synced repo shows its GitHub description.
+
+---
+
 ## 🚀 Features
 
 - **Full particle system** — sun, planets, orbits and stars are all `THREE.Points` — no meshes
-- **Scroll morphing** — planets explode into frosted-glass UI cards as you scroll into each section, then collapse back into spheres on exit
-- **GSAP ScrollTrigger** — camera travels a bezier spline path around the solar system driven by scroll progress
-- **Custom GLSL shaders** — per-particle color, circular point rendering with soft edge falloff, distance-scaled point size
-- **Interactive raycasting** — hover planets to glow and reveal labels, click to snap to that section
-- **Right-side nav** — 9 dots (hero + 8 planets) + up/down animated chevron arrows for direct section jumping
+- **Scroll-driven cards** — each section grows out of the distance as you arrive and sweeps past as you leave; scrolling settles on whole sections
+- **Warp travel** — star streaks and a wider field of view follow the camera's real speed (off when reduced motion is requested)
+- **Custom GLSL shaders** — soft round points with a minimum size, so nothing shimmers or twinkles
+- **Interactive raycasting** — hover a planet for its project name, commits and branches; click or tap it to open the project
+- **Right-side nav** — 9 dots (hero + 8 sections) + up/down animated chevron arrows for direct section jumping
 - **Scroll arrow** — animated bounce chevron at hero bottom fades out as you start scrolling
 - **Custom cursor** — 12px glowing dot with lerp smoothing and particle trail
-- **Star parallax** — background stars drift subtly on mouse move
+- **Star parallax** — a still star field that drifts slightly with the mouse
 - **Bug-free nav** — raycasting is fully blocked when interacting with nav UI, section cards or the project panel, so planets behind them never accidentally trigger
-- **Project hub** — the Projects planet opens a filterable card grid (All · Hackathons · AI / ML · Full-Stack · Graphics · Tools · Computer Vision · Mobile); scrolling inside the grid never skips a section
+- **Any screen** — on phones, cards sit at the bottom with the planet above and each swipe moves one section; type scales up on large and 4K displays; `prefers-contrast: more` is supported
+- **Project hub** — the Projects section opens a filterable card grid (All · Hackathons · AI / ML · Full-Stack · Graphics · Tools · Computer Vision · Mobile · Other); scrolling inside the grid never skips a section
 - **Project detail panel** — frosted side panel on desktop / bottom sheet on mobile, focus-trapped, closes with ✕, Esc or the backdrop, and lazy-loaded
 - **Deep links** — `#project/<slug>` scrolls to Projects and opens that project (e.g. `#project/morphos-media`)
-- **Featured planets** — MorphOS Media Studio and the Solar System Ray Tracer get their own planets with the full detail layout inline
-- **One source of truth** — every project lives in `src/data/projects.ts`; the 3D overlay and the no-WebGL fallback render the same React section components
+- **Featured projects** — MorphOS Media Studio and the Solar System Ray Tracer get their own sections; the camera flies to their ringed planets
+- **One source of truth** — projects come from `src/data/projects.ts` plus the synced `github.json`; the 3D overlay and the no-WebGL fallback render the same React section components
 
 ---
 
 ## 🪐 Solar System Map
 
-| Planet | Section | Color | Orbit Radius |
-|--------|---------|-------|-------------|
-| ☀️ Sun | Hero — Dhruv Malviya | `#EF9F27` | 0 |
-| Mercury | About | `#888780` | 60 |
-| Venus | Skills | `#EF9F27` | 96 |
-| Earth | Experience | `#1D9E75` | 134 |
-| Mars | Projects (hub) | `#D85A30` | 176 |
-| Jupiter | Featured · MorphOS Media Studio | `#B46CF0` | 218 |
-| Saturn 💍 | Featured · Solar System Ray Tracer | `#7F77DD` | 258 |
-| Uranus 💍 | Achievements | `#BA7517` | 298 |
-| Neptune | Contact | `#378ADD` | 336 |
+The sun is the hero. The planets are projects, built from the data described in **GitHub sync**, so there is no fixed list.
 
-Orbits and planet sizes are scaled by 0.6 / 0.7 on mobile. The planet list lives in `src/data/planets.ts`.
+Scrolling moves through eight sections: About, Skills, Experience, Projects, Featured · MorphOS, Featured · Ray Tracer, Achievements and Contact (`src/data/planets.ts`).
 
 ---
 
@@ -54,7 +56,7 @@ Orbits and planet sizes are scaled by 0.6 / 0.7 on mobile. The planet list lives
 Renderer      Three.js r128 — THREE.Points, BufferGeometry
 Animation     GSAP 3 + ScrollTrigger
 Shaders       Custom GLSL vertex + fragment
-Fonts         Outfit (headings) · DM Mono (labels)
+Fonts         Codystar (titles) · Space Grotesk (everything else)
 Particles     ≤ 150,000 total budget
 Build         Vanilla JS · Single index.html · No build tools
 ```
@@ -165,10 +167,10 @@ All project content lives in [`artifacts/portfolio/src/data/projects.ts`](artifa
 
 | Property | Value |
 |----------|-------|
-| Background | `#02020a` deep space |
+| Background | `#04050c` deep space (near-black, to limit glow on OLED and mini LED) |
 | Primary accent | `#EF9F27` gold (sun) |
-| Font — headings | Outfit 800 |
-| Font — labels | DM Mono 400 |
+| Font — titles | Codystar 400 |
+| Font — body and labels | Space Grotesk 400–700 |
 | UI panels | Frosted glass · `backdrop-filter: blur(12px)` |
 | Particle budget | ≤ 150,000 points |
 | Target FPS | 60fps · `pixelRatio` capped at 2 |

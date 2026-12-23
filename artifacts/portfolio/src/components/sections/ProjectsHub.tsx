@@ -71,15 +71,15 @@ function ProjectCard({ project: p }: { project: Project }) {
       className="project-card"
       style={accentVars(p.accent)}
       onClick={e => open(p.slug, e.currentTarget)}
-      aria-label={`${p.title}, ${p.status}. Open details`}
+      aria-label={`${p.title}${p.status ? `, ${p.status}` : ""}. Open details`}
     >
       <span className="pc-top">
-        <StatusPill status={p.status} />
+        {p.status && <StatusPill status={p.status} />}
         {p.hackathon && <HackathonPill hackathon={p.hackathon} />}
         {p.featured && <span className="pc-featured">★ Featured</span>}
       </span>
       <span className="pc-title">{p.title}</span>
-      {!isTodo(p.tagline) && <span className="pc-tagline">{p.tagline}</span>}
+      {p.tagline && !isTodo(p.tagline) && <span className="pc-tagline">{p.tagline}</span>}
       {award && <AwardBadge>{award}</AwardBadge>}
       <span className="pc-tags">
         {tags.slice(0, MAX_TAGS).map(t => <span key={t} className="tag tag--sm">{t}</span>)}

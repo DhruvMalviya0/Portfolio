@@ -1,3 +1,5 @@
+import { withGitHub } from "./githubProjects";
+
 export type ProjectStatus = "Completed" | "Active" | "Prototype";
 
 export type ProjectCategory =
@@ -7,14 +9,16 @@ export type ProjectCategory =
   | "Tools"
   | "Computer Vision"
   | "Games"
-  | "Mobile";
+  | "Mobile"
+  | "Other";
 
 export interface Project {
   slug: string;
   title: string;
   tagline: string;            // one line, max ~90 chars
   category: ProjectCategory;
-  status: ProjectStatus;
+  /** Left out for repos pulled from GitHub with no hand-written entry. */
+  status?: ProjectStatus;
   period?: string;            // from the repo's first and last commit dates
   role?: string;
   problem: string;            // 1–2 sentences: why it exists
@@ -35,11 +39,16 @@ export interface Project {
   pinned?: boolean;
   featured?: boolean;
   accent: string;             // hex, used for glow and the card border
+  /** Repos that count toward this project but are not linked. */
+  repos?: string[];
+  /** Filled in from github.json. */
+  git?: { commits: number; branches: number };
 }
 
 const GH = "https://github.com/DhruvMalviya0";
 
-export const PROJECTS: Project[] = [
+/** Hand-written entries; GitHub data is merged in below. */
+const CURATED: Project[] = [
   /* ── Featured ── */
   {
     slug: "morphos-media",
@@ -90,7 +99,8 @@ export const PROJECTS: Project[] = [
       // TODO(dhruv): the team README describes a U-Net segmentation model; confirm YOLOv8 vs U-Net
       { group: "Model", items: ["YOLOv8"] },
     ],
-    // TODO(dhruv): repo link (not on my GitHub account yet)
+    // TODO(dhruv): add a public repo link; commits are counted from these
+    repos: ["Frontend-SIH"],
     links: {},
     hackathon: {
       name: "Smart India Hackathon",
@@ -444,6 +454,9 @@ export const PROJECTS: Project[] = [
   },
 ];
 
+/** Every project on the site: the curated ones plus any other synced repo. */
+export const PROJECTS: Project[] = withGitHub(CURATED);
+
 /* ── Helpers ── */
 
 export const FILTERS = [
@@ -455,6 +468,7 @@ export const FILTERS = [
   "Tools",
   "Computer Vision",
   "Mobile",
+  "Other",
 ] as const;
 export type ProjectFilter = (typeof FILTERS)[number];
 

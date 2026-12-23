@@ -1,4 +1,5 @@
 import { type Project, isTodo } from "@/data/projects";
+import { gitLabel } from "@/data/githubProjects";
 import { ExternalIcon, GitHubIcon, PlayIcon } from "@/components/icons";
 import { AwardBadge, HackathonPill, RichText, StatusPill, accentVars } from "./ProjectBits";
 
@@ -13,7 +14,7 @@ interface Props {
 export function ProjectDetailBody({ project: p, titleId, eyebrow }: Props) {
   // Cards fall back to the hackathon result; here it already has its own row.
   const award = p.award;
-  const meta = [p.period, p.role].filter(Boolean).join(" · ");
+  const meta = [p.period, p.role, p.git && gitLabel(p.git)].filter(Boolean).join(" · ");
   const h = p.hackathon;
   const hackRows: [string, string | number | undefined][] = h
     ? [
@@ -31,9 +32,9 @@ export function ProjectDetailBody({ project: p, titleId, eyebrow }: Props) {
       <header className="pd-header">
         <p className="pd-eyebrow">{eyebrow ?? p.category}</p>
         <h2 id={titleId} className="pd-title">{p.title}</h2>
-        {!isTodo(p.tagline) && <p className="pd-tagline">{p.tagline}</p>}
+        {p.tagline && !isTodo(p.tagline) && <p className="pd-tagline">{p.tagline}</p>}
         <div className="pd-meta">
-          <StatusPill status={p.status} />
+          {p.status && <StatusPill status={p.status} />}
           {h && <HackathonPill hackathon={h} />}
           {meta && <span className="pd-meta-text">{meta}</span>}
         </div>
@@ -51,31 +52,37 @@ export function ProjectDetailBody({ project: p, titleId, eyebrow }: Props) {
         {p.note && <p className="pd-note">{p.note}</p>}
       </header>
 
-      <section className="pd-section">
-        <h3 className="pd-label">Why</h3>
-        <p className="pd-problem">{p.problem}</p>
-      </section>
+      {p.problem && (
+        <section className="pd-section">
+          <h3 className="pd-label">Why</h3>
+          <p className="pd-problem">{p.problem}</p>
+        </section>
+      )}
 
-      <section className="pd-section">
-        <h3 className="pd-label">What I built</h3>
-        <ul className="pd-highlights">
-          {p.highlights.map(item => (
-            <li key={item}><RichText text={item} /></li>
-          ))}
-        </ul>
-      </section>
+      {p.highlights.length > 0 && (
+        <section className="pd-section">
+          <h3 className="pd-label">What I built</h3>
+          <ul className="pd-highlights">
+            {p.highlights.map(item => (
+              <li key={item}><RichText text={item} /></li>
+            ))}
+          </ul>
+        </section>
+      )}
 
-      <section className="pd-section">
-        <h3 className="pd-label">Stack</h3>
-        {p.stack.map(g => (
-          <div key={g.group} className="skill-group">
-            <span className="skill-label">{g.group}</span>
-            <div className="tags">
-              {g.items.map(t => <span key={t} className="tag">{t}</span>)}
+      {p.stack.length > 0 && (
+        <section className="pd-section">
+          <h3 className="pd-label">Stack</h3>
+          {p.stack.map(g => (
+            <div key={g.group} className="skill-group">
+              <span className="skill-label">{g.group}</span>
+              <div className="tags">
+                {g.items.map(t => <span key={t} className="tag">{t}</span>)}
+              </div>
             </div>
-          </div>
-        ))}
-      </section>
+          ))}
+        </section>
+      )}
 
       <ProjectLinks project={p} />
     </article>

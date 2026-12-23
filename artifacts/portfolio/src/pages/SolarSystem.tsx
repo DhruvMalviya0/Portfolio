@@ -3,11 +3,16 @@ import * as THREE from "three";
 import { gsap } from "gsap";
 import { ScrollToPlugin } from "gsap/ScrollToPlugin";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { PLANETS, sectionIndexOf, type SectionKey } from "@/data/planets";
+import { PLANETS, SECTIONS, SYSTEM_RADIUS, sectionIndexOf, type SectionKey } from "@/data/planets";
 import { SectionContent } from "@/components/sections/SectionContent";
-import { ProjectDetailProvider } from "@/components/projects/ProjectDetailContext";
+import { ProjectDetailProvider, useProjectDetail } from "@/components/projects/ProjectDetailContext";
 import { DiscordIcon, GitHubIcon, LinkedInIcon } from "@/components/icons";
 import { useScrollContainment } from "@/hooks/use-scroll-containment";
+import {
+  createMoons, createOrbitRing, createParticleSphere, createPlanetRing,
+  createShootingStar, createStars, createWarp, setPixelRatio,
+} from "@/scene/objects";
+import { damp, goToSection, sectionHeight, smoothstep, snapToSections } from "@/scene/motion";
 
 gsap.registerPlugin(ScrollToPlugin, ScrollTrigger);
 
@@ -16,276 +21,11 @@ const UI_LAYER_SELECTOR = ".section-overlay, .project-detail-root";
 const isOverUILayer = (target: EventTarget | null) =>
   target instanceof Element && target.closest(UI_LAYER_SELECTOR) !== null;
 
-/* ── Shaders ── */
-const PLANET_VERT = `
-  uniform float uSize;
-  uniform float uTime;
-  attribute float aScale;
-  attribute float aPulse;
-  void main() {
-    vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-    float pulse = 1.0 + sin(uTime * 2.0 + aPulse * 6.28) * 0.12 * aPulse;
-    gl_PointSize = uSize * aScale * pulse * (280.0 / -mvPosition.z);
-    gl_Position = projectionMatrix * mvPosition;
-  }
-`;
-const PLANET_FRAG = `
-  uniform vec3 uColor;
-  uniform float uOpacity;
-  void main() {
-    vec2 uv = gl_PointCoord - 0.5;
-    float d = length(uv);
-    if (d > 0.5) discard;
-    float core = 1.0 - smoothstep(0.0, 0.22, d);
-    float glow = 1.0 - smoothstep(0.0, 0.5, d);
-    float alpha = (core * 0.9 + glow * 0.55) * uOpacity;
-    gl_FragColor = vec4(uColor + vec3(core * 0.4), alpha);
-  }
-`;
-const STAR_VERT = `
-  uniform float uTime;
-  uniform float uWarpIntensity;
-  attribute float aTwinkle;
-  attribute float aFlare;
-  attribute float aSize;
-  void main() {
-    vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-    float twinkle = 1.0 + sin(uTime * 1.8 + aTwinkle * 6.28) * 0.38;
-    // Each star flares by its own random amount — some stay dim, some burst bright
-    float flare = 1.0 + aFlare * uWarpIntensity * 4.2;
-    gl_PointSize = aSize * twinkle * flare * (320.0 / -mvPosition.z);
-    gl_Position = projectionMatrix * mvPosition;
-  }
-`;
-const STAR_FRAG = `
-  uniform float uWarpIntensity;
-  void main() {
-    vec2 uv = gl_PointCoord - 0.5;
-    float d = length(uv);
-    if (d > 0.5) discard;
-    float core = 1.0 - smoothstep(0.0, 0.18, d);
-    float glow = 1.0 - smoothstep(0.0, 0.5, d);
-    // Base brightness stays subtle; scroll flare adds a soft bloom, never overpowers
-    float alpha = core * 0.95 + glow * (0.35 + uWarpIntensity * 0.25);
-    alpha = min(alpha, 0.96);
-    // Slight warm tint on flared stars
-    vec3 col = mix(vec3(1.0), vec3(1.0, 0.97, 0.88), uWarpIntensity * 0.4);
-    gl_FragColor = vec4(col, alpha);
-  }
-`;
-// Warp trail lines (speed streaks during camera travel)
-const WARP_VERT = `
-  attribute float aAlpha;
-  varying float vAlpha;
-  void main() {
-    vAlpha = aAlpha;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-  }
-`;
-const WARP_FRAG = `
-  varying float vAlpha;
-  void main() {
-    gl_FragColor = vec4(1.0, 1.0, 1.0, vAlpha * 0.55);
-  }
-`;
-
-function makeGlowMat(color: THREE.Color, size: number, opacity = 0.95) {
-  return new THREE.ShaderMaterial({
-    uniforms: { uSize: { value: size }, uColor: { value: color }, uOpacity: { value: opacity }, uTime: { value: 0 } },
-    vertexShader: PLANET_VERT, fragmentShader: PLANET_FRAG,
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-  });
-}
-
-/**
- * Creates a planet-like particle sphere:
- * - Oblate spheroid (wider at equator, flatter at poles)
- * - Dense surface crust + sparse inner volume + thin atmosphere halo
- * - Equatorial band has more/brighter particles
- */
-function createParticleSphere(count: number, radius: number, color: number, size = 1.8): THREE.Group {
-  const group = new THREE.Group();
-  const col = new THREE.Color(color);
-
-  // ── Layer 1: Surface crust (80% of particles) — tight shell at surface ──
-  const surfCount = Math.floor(count * 0.80);
-  const surfGeo = new THREE.BufferGeometry();
-  const surfPos  = new Float32Array(surfCount * 3);
-  const surfSc   = new Float32Array(surfCount);
-  const surfPu   = new Float32Array(surfCount);
-
-  for (let i = 0; i < surfCount; i++) {
-    const theta = Math.random() * Math.PI * 2;
-    // Bias phi toward equator: use power distribution
-    const rawPhi = Math.acos(2 * Math.random() - 1);
-    // Pull particles toward equator (phi = PI/2) by mixing with equatorial value
-    const equatBias = Math.random() < 0.45 ? 0.3 : 1.0; // 45% closer to equator
-    const phi = rawPhi * equatBias + (Math.PI / 2) * (1 - equatBias);
-
-    // Oblate spheroid: compress polar axis (Y in local space → use cos(phi))
-    const flattenY = 0.72; // squash poles
-    const r = radius * (0.93 + Math.random() * 0.10); // thin crust
-    surfPos[i * 3]     = r * Math.sin(phi) * Math.cos(theta);
-    surfPos[i * 3 + 1] = r * Math.cos(phi) * flattenY;
-    surfPos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
-
-    // Equatorial band particles slightly larger
-    const eqFactor = 1.0 - Math.abs(Math.cos(phi)) * 0.5;
-    surfSc[i] = (0.5 + Math.random() * 0.8) * eqFactor;
-    surfPu[i] = Math.random() < 0.12 ? Math.random() : 0;
-  }
-  surfGeo.setAttribute("position", new THREE.BufferAttribute(surfPos, 3));
-  surfGeo.setAttribute("aScale",   new THREE.BufferAttribute(surfSc, 1));
-  surfGeo.setAttribute("aPulse",   new THREE.BufferAttribute(surfPu, 1));
-  group.add(new THREE.Points(surfGeo, makeGlowMat(col, size)));
-
-  // ── Layer 2: Atmosphere halo (20% of particles) — larger radius, dimmer ──
-  const atmCount = count - surfCount;
-  const atmGeo = new THREE.BufferGeometry();
-  const atmPos = new Float32Array(atmCount * 3);
-  const atmSc  = new Float32Array(atmCount);
-  const atmPu  = new Float32Array(atmCount);
-
-  for (let i = 0; i < atmCount; i++) {
-    const theta = Math.random() * Math.PI * 2;
-    const phi   = Math.acos(2 * Math.random() - 1);
-    const r = radius * (1.05 + Math.random() * 0.22);
-    atmPos[i * 3]     = r * Math.sin(phi) * Math.cos(theta);
-    atmPos[i * 3 + 1] = r * Math.cos(phi) * 0.75;
-    atmPos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
-    atmSc[i] = 0.25 + Math.random() * 0.45;
-    atmPu[i] = 0;
-  }
-  atmGeo.setAttribute("position", new THREE.BufferAttribute(atmPos, 3));
-  atmGeo.setAttribute("aScale",   new THREE.BufferAttribute(atmSc, 1));
-  atmGeo.setAttribute("aPulse",   new THREE.BufferAttribute(atmPu, 1));
-  const atmMat = makeGlowMat(col, size * 0.7, 0.28);
-  group.add(new THREE.Points(atmGeo, atmMat));
-
-  return group;
-}
-
-/** Flat particle ring around a planet (for visual variety) */
-function createPlanetRing(innerR: number, outerR: number, color: number, count = 800): THREE.Points {
-  const geo = new THREE.BufferGeometry();
-  const pos    = new Float32Array(count * 3);
-  const aScale = new Float32Array(count);
-  const aPulse = new Float32Array(count);
-  for (let i = 0; i < count; i++) {
-    const angle = Math.random() * Math.PI * 2;
-    const r = innerR + Math.random() * (outerR - innerR);
-    pos[i * 3]     = r * Math.cos(angle);
-    pos[i * 3 + 1] = (Math.random() - 0.5) * 0.8;
-    pos[i * 3 + 2] = r * Math.sin(angle);
-    aScale[i] = 0.2 + Math.random() * 0.5;
-    aPulse[i] = 0;
-  }
-  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute("aScale",   new THREE.BufferAttribute(aScale, 1));
-  geo.setAttribute("aPulse",   new THREE.BufferAttribute(aPulse, 1));
-  return new THREE.Points(geo, makeGlowMat(new THREE.Color(color), 0.7, 0.45));
-}
-
-function createOrbitRing(radius: number, count = 600): THREE.Points {
-  const geo = new THREE.BufferGeometry();
-  const pos = new Float32Array(count * 3);
-  const aScale = new Float32Array(count);
-  const aPulse = new Float32Array(count);
-  for (let i = 0; i < count; i++) {
-    const a = (i / count) * Math.PI * 2;
-    pos[i * 3] = radius * Math.cos(a);
-    pos[i * 3 + 1] = (Math.random() - 0.5) * 0.5;
-    pos[i * 3 + 2] = radius * Math.sin(a);
-    aScale[i] = 0.3 + Math.random() * 0.35;
-    aPulse[i] = 0;
-  }
-  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute("aScale", new THREE.BufferAttribute(aScale, 1));
-  geo.setAttribute("aPulse", new THREE.BufferAttribute(aPulse, 1));
-  const mat = makeGlowMat(new THREE.Color(0xffffff), 0.45, 0.09);
-  return new THREE.Points(geo, mat);
-}
-
-function createStars(count = 6000): THREE.Points {
-  const geo = new THREE.BufferGeometry();
-  const pos      = new Float32Array(count * 3);
-  const aTwinkle = new Float32Array(count);
-  const aFlare   = new Float32Array(count); // 0 = doesn't flare, 1 = flares brightly on scroll
-  const aSize    = new Float32Array(count); // per-star base size for variety
-
-  for (let i = 0; i < count; i++) {
-    const theta = Math.random() * Math.PI * 2;
-    const phi = Math.acos(2 * Math.random() - 1);
-    // Layered distances: near (crisp) + far (soft)
-    const r = i < count * 0.3
-      ? 250 + Math.random() * 250   // near layer — bigger apparent size
-      : 500 + Math.random() * 700;  // far layer — tiny
-    pos[i * 3]     = r * Math.sin(phi) * Math.cos(theta);
-    pos[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
-    pos[i * 3 + 2] = r * Math.cos(phi);
-    aTwinkle[i] = Math.random();
-    // ~35% of stars will flare noticeably on scroll; rest stay subtle
-    aFlare[i]   = Math.random() < 0.35 ? Math.random() : Math.random() * 0.08;
-    // Size variety: most tiny, a few larger "feature" stars
-    aSize[i] = Math.random() < 0.04 ? 3.5 + Math.random() * 1.5 : 1.2 + Math.random() * 1.2;
-  }
-  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute("aTwinkle", new THREE.BufferAttribute(aTwinkle, 1));
-  geo.setAttribute("aFlare",   new THREE.BufferAttribute(aFlare, 1));
-  geo.setAttribute("aSize",    new THREE.BufferAttribute(aSize, 1));
-  return new THREE.Points(geo, new THREE.ShaderMaterial({
-    uniforms: { uTime: { value: 0 }, uWarpIntensity: { value: 0 } },
-    vertexShader: STAR_VERT, fragmentShader: STAR_FRAG,
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-  }));
-}
-
-/** Warp-speed LineSegments — trails that appear when camera moves fast */
-function createWarpLines(count: number): THREE.LineSegments {
-  // Each line = 2 vertices (start + end). Total = count * 2 verts
-  const geo = new THREE.BufferGeometry();
-  const pos = new Float32Array(count * 6); // 2 verts * 3 floats
-  const aAlpha = new Float32Array(count * 2);
-
-  // Place lines randomly in a forward-facing dome
-  for (let i = 0; i < count; i++) {
-    const theta = Math.random() * Math.PI * 2;
-    const phi = Math.acos(2 * Math.random() - 1);
-    const r = 60 + Math.random() * 200;
-    const x = r * Math.sin(phi) * Math.cos(theta);
-    const y = r * Math.sin(phi) * Math.sin(theta);
-    const z = r * Math.cos(phi);
-    pos[i * 6]     = x; pos[i * 6 + 1] = y; pos[i * 6 + 2] = z;
-    pos[i * 6 + 3] = x; pos[i * 6 + 4] = y; pos[i * 6 + 5] = z;
-    aAlpha[i * 2] = 1.0;
-    aAlpha[i * 2 + 1] = 0.0;
-  }
-
-  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute("aAlpha", new THREE.BufferAttribute(aAlpha, 1));
-  const mat = new THREE.ShaderMaterial({
-    uniforms: {},
-    vertexShader: WARP_VERT, fragmentShader: WARP_FRAG,
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-  });
-  return new THREE.LineSegments(geo, mat);
-}
-
-/** A single shooting star — a LineSegments with 1 segment that sweeps across sky */
-function createShootingStar(): THREE.Line {
-  const geo = new THREE.BufferGeometry();
-  const pos = new Float32Array(6); // start + end
-  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-  const mat = new THREE.LineBasicMaterial({
-    color: 0xffffff, transparent: true, opacity: 0,
-    blending: THREE.AdditiveBlending, depthWrite: false,
-  });
-  return new THREE.Line(geo, mat);
-}
-
-/* ── Easing ── */
-function easeInOut(t: number): number {
-  return t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t;
+/** Hands the detail panel's opener to the Three.js click handler. */
+function PlanetBridge({ openRef }: { openRef: { current: ((slug: string) => void) | null } }) {
+  const { open } = useProjectDetail();
+  useEffect(() => { openRef.current = open; }, [open, openRef]);
+  return null;
 }
 
 /* ── Static fallback ── */
@@ -297,17 +37,17 @@ function StaticPortfolio() {
   }, []);
   return (
     <ProjectDetailProvider onDeepLink={onDeepLink}>
-    <div className="static-portfolio" style={{ fontFamily: "'Doto', sans-serif", color: "#fff", fontWeight: 600 }}>
-      <section style={{ minHeight: "100vh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", padding: "2rem", background: "radial-gradient(ellipse at center, rgba(239,159,39,0.08) 0%, #02020a 70%)" }}>
-        <h1 className="hero-name" style={{ fontSize: "88px", fontWeight: 800, marginBottom: "1rem", letterSpacing: "-0.02em", color: "rgba(255,255,255,0.93)" }}>Dhruv Malviya</h1>
-        <p className="hero-subtitle" style={{ fontFamily: "'Doto', sans-serif", fontSize: "22px", color: "rgba(255,255,255,0.80)", letterSpacing: "0.08em", marginBottom: "2rem", fontWeight: 700 }}>Full-Stack Developer · Graphics Engineer · CS Undergraduate</p>
+    <div className="static-portfolio" style={{ fontFamily: "var(--font-body)", color: "#fff" }}>
+      <section style={{ minHeight: "100vh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", padding: "2rem", background: "radial-gradient(ellipse at center, rgba(239,159,39,0.08) 0%, var(--bg) 70%)" }}>
+        <h1 className="hero-name">Dhruv Malviya</h1>
+        <p className="hero-subtitle">Full-Stack Developer · Graphics Engineer · CS Undergraduate</p>
         <div className="hero-links" style={{ display: "flex", gap: "1rem", flexWrap: "wrap", justifyContent: "center" }}>
           <a href="https://github.com/DhruvMalviya0" target="_blank" rel="noopener noreferrer" className="hero-link">GitHub</a>
           <a href="https://www.linkedin.com/in/dhruv-malviya-02a7b7322/" target="_blank" rel="noopener noreferrer" className="hero-link">LinkedIn</a>
           <a href="https://discord.com/users/884316563686166548" target="_blank" rel="noopener noreferrer" className="hero-link">Discord</a>
         </div>
       </section>
-      {PLANETS.map(p => (
+      {SECTIONS.map(p => (
         <section key={p.section} id={p.section} className={`static-section static-section--${p.section}`}>
           <SectionContent section={p.section} />
         </section>
@@ -317,21 +57,15 @@ function StaticPortfolio() {
   );
 }
 
-const isTouchDevice = (): boolean => {
-  if (typeof window === "undefined") return false;
-  return (
-    "ontouchstart" in window ||
-    navigator.maxTouchPoints > 0 ||
-    window.matchMedia("(pointer: coarse)").matches
-  );
-};
+/** Finger is the main pointer. A touchscreen laptop with a mouse still counts as desktop. */
+const isTouchScreen = () => window.matchMedia("(pointer: coarse)").matches;
 
 /* ── Main component ── */
 export default function SolarSystem() {
   const canvasRef    = useRef<HTMLDivElement>(null);
   const navWrapperRef = useRef<HTMLDivElement>(null);
   const isOverNavUIRef = useRef(false);
-  const hasSwipedRef = useRef(false);
+  const openProjectRef = useRef<((slug: string) => void) | null>(null);
   const cursorRef    = useRef<HTMLDivElement>(null);
   const cursorRingRef = useRef<HTMLDivElement>(null);
   const tooltipRef   = useRef<HTMLDivElement>(null);
@@ -339,10 +73,10 @@ export default function SolarSystem() {
   const overlayScrollRef = useRef<HTMLDivElement>(null);
   const [webglError, setWebglError] = useState(false);
   const [activeNavIndex, setActiveNavIndex] = useState(0);
-  // Planet section shown in the overlay; only updated when it changes, never per frame.
+  // Section shown in the overlay; only updated when it changes, never per frame.
   const [activeSection, setActiveSection] = useState<SectionKey | null>(null);
-  const isTouch = isTouchDevice();
-  const totalSections = PLANETS.length + 1;
+  const isTouch = isTouchScreen();
+  const totalSections = SECTIONS.length + 1;
 
   useScrollContainment(overlayScrollRef);
 
@@ -352,17 +86,13 @@ export default function SolarSystem() {
 
   const scrollToProjects = useCallback(() => {
     const idx = sectionIndexOf("projects");
-    gsap.to(window, { scrollTo: idx * window.innerHeight, duration: 1.2, ease: "power2.inOut" });
+    goToSection(idx);
     setActiveNavIndex(idx);
   }, []);
 
   const navigateSection = (direction: number) => {
     const nextSection = Math.max(0, Math.min(totalSections - 1, activeNavIndex + direction));
-    gsap.to(window, {
-      scrollTo: nextSection * window.innerHeight,
-      duration: 1.2,
-      ease: "power2.inOut",
-    });
+    goToSection(nextSection);
     setActiveNavIndex(nextSection);
   };
 
@@ -382,13 +112,26 @@ export default function SolarSystem() {
     if (!canvasRef.current) return;
 
     const isMobile = window.innerWidth < 768 || window.matchMedia("(pointer: coarse)").matches;
-    const touchDevice = isTouchDevice();
+    const touchDevice = isTouchScreen();
     document.body.style.cursor = touchDevice ? "auto" : "none";
     const orbitScale = isMobile ? 0.6 : 1.0;
     const sizeScale = isMobile ? 0.7 : 1.0;
     const particleScale = isMobile ? 0.6 : 1.0;
     const starCount = isMobile ? 3000 : 6000;
-    const orbitParticleCount = Math.max(240, Math.floor(600 * particleScale));
+    // Frame the whole system, however many projects it holds.
+    const systemRadius = SYSTEM_RADIUS * orbitScale;
+    // Read on every use, so rotating a phone or resizing a window reframes the view.
+    const aspect = () => window.innerWidth / window.innerHeight;
+    const heroView = () => {
+      // Back off on narrower windows so the outer orbits stay in view.
+      const fit = Math.min(Math.max(1.6 / aspect(), 1), 2);
+      const pos = new THREE.Vector3(0, systemRadius * 0.82 * fit, systemRadius * 1.15 * fit);
+      // Upright screens: the name sits at the top (see CSS), the system below it.
+      const drop = aspect() <= 0.8 ? pos.length() * Math.tan(THREE.MathUtils.degToRad(30)) * 0.5 : 0;
+      pos.y += drop;
+      return { pos, target: new THREE.Vector3(0, drop, 0) };
+    };
+
     const ringParticleCount = Math.max(320, Math.floor(800 * particleScale));
 
     const scenePlanets = PLANETS.map((planet) => ({
@@ -403,28 +146,31 @@ export default function SolarSystem() {
     catch { setWebglError(true); return; }
     if (!renderer.getContext()) { setWebglError(true); renderer.dispose(); return; }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    setPixelRatio(renderer.getPixelRatio());
     renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setClearColor(0x02020a);
+    renderer.setClearColor(0x04050c);
     canvasRef.current.appendChild(renderer.domElement);
     const canvasEl = renderer.domElement;
 
     const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0x02020a, 0.0004);
-    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 2000);
-    camera.position.set(0, 120, isMobile ? 520 : 380);
+    const BASE_FOV = 60;
+    const camera = new THREE.PerspectiveCamera(BASE_FOV, window.innerWidth / window.innerHeight, 0.1, 4000);
+    // In the scene so that the warp streaks can ride on it.
+    scene.add(camera);
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    camera.position.copy(heroView().pos);
 
     // Camera lerp state
-    const camPos = new THREE.Vector3(0, 120, isMobile ? 520 : 380);
-    const camTarget = new THREE.Vector3(0, 0, 0);
-    const prevCamPos = new THREE.Vector3(0, 120, isMobile ? 520 : 380);
+    const camPos = heroView().pos;
+    const camTarget = heroView().target;
+    const prevCamPos = heroView().pos;
+    let warp = 0;
 
     // Sun (Group of two particle layers)
     const sun = createParticleSphere(Math.floor(9000 * particleScale), 22, 0xEF9F27, 2.4);
-    const sunHalo = createParticleSphere(Math.floor(3500 * particleScale), 26, 0xFFC44D, 1.1);
-    // Dim the halo atmosphere layer
+    const sunHalo = createParticleSphere(Math.floor(2500 * particleScale), 27, 0xFFC44D, 1.1);
     sunHalo.children.forEach(c => {
-      const pts = c as THREE.Points;
-      (pts.material as THREE.ShaderMaterial).uniforms.uOpacity.value = 0.13;
+      ((c as THREE.Points).material as THREE.ShaderMaterial).uniforms.uOpacity.value = 0.12;
     });
     scene.add(sun); scene.add(sunHalo);
 
@@ -436,114 +182,47 @@ export default function SolarSystem() {
     const planetGroups: THREE.Group[] = [];
     const planetAngles = scenePlanets.map(() => Math.random() * Math.PI * 2);
     scenePlanets.forEach((p, pi) => {
-      scene.add(createOrbitRing(p.radius, orbitParticleCount));
-      const grp = createParticleSphere(Math.floor(3200 * particleScale), p.size, p.color, 2.0);
+      scene.add(createOrbitRing(p.radius));
+      const grp = createParticleSphere(Math.floor((500 + p.size * 180) * particleScale), p.size, p.color, 2.0);
       grp.position.set(p.radius * Math.cos(planetAngles[pi]), 0, p.radius * Math.sin(planetAngles[pi]));
       scene.add(grp);
       planetGroups.push(grp);
     });
-    // Add rings to the planets that define one, for visual variety
+    // Featured projects get a ring; extra branches show up as moons.
     scenePlanets.forEach((p, pi) => {
-      if (!p.ring) return;
-      const ring = createPlanetRing(p.size * p.ring.inner, p.size * p.ring.outer, p.color, ringParticleCount);
-      ring.rotation.x = Math.PI * p.ring.tilt;
-      planetGroups[pi].add(ring);
+      if (p.featured) {
+        const ring = createPlanetRing(p.size * 1.5, p.size * 2.6, p.color, ringParticleCount);
+        ring.rotation.x = Math.PI * 0.22;
+        planetGroups[pi].add(ring);
+      }
+      if (p.branches > 1) planetGroups[pi].add(createMoons(p.size, p.color, Math.min(p.branches - 1, 8)));
     });
 
-    const EXPANDED_SCALE = 3.7;
-    const NORMAL_SCALE = 1;
-    let expandedPlanetIndex = -1;
+    // Warp streaks, on the camera
+    const warpFx = createWarp(isMobile ? 350 : 700);
+    camera.add(warpFx.mesh);
 
-    const setActivePlanet = (sectionIndex: number) => {
-      if (!isMobile) return;
+    // Meteors: rare, so they read as events rather than flicker
+    const meteors = [0, 1].map(() => {
+      const line = createShootingStar();
+      scene.add(line);
+      return { line, t: 0, duration: 0, from: new THREE.Vector3(), dir: new THREE.Vector3(), length: 0, speed: 0 };
+    });
+    let nextMeteor = 4;
 
-      const planetIndex = sectionIndex - 1;
-
-      if (expandedPlanetIndex >= 0 && expandedPlanetIndex !== planetIndex) {
-        gsap.to(planetGroups[expandedPlanetIndex].scale, {
-          x: NORMAL_SCALE,
-          y: NORMAL_SCALE,
-          z: NORMAL_SCALE,
-          duration: 0.9,
-          ease: "power2.inOut",
-        });
-      }
-
-      if (planetIndex >= 0) {
-        gsap.to(planetGroups[planetIndex].scale, {
-          x: EXPANDED_SCALE,
-          y: EXPANDED_SCALE,
-          z: EXPANDED_SCALE,
-          duration: 1.2,
-          ease: "power2.inOut",
-        });
-        expandedPlanetIndex = planetIndex;
-      } else {
-        if (expandedPlanetIndex >= 0) {
-          gsap.to(planetGroups[expandedPlanetIndex].scale, {
-            x: NORMAL_SCALE,
-            y: NORMAL_SCALE,
-            z: NORMAL_SCALE,
-            duration: 0.9,
-            ease: "power2.inOut",
-          });
-        }
-        expandedPlanetIndex = -1;
-      }
-    };
-
-    // Warp trail lines
-    const WARP_COUNT = 500;
-    const warpLines = createWarpLines(WARP_COUNT);
-    scene.add(warpLines);
-    const warpPosOrig = new Float32Array(WARP_COUNT * 6);
-    {
-      const arr = (warpLines.geometry.getAttribute("position") as THREE.BufferAttribute).array as Float32Array;
-      warpPosOrig.set(arr);
-    }
-
-    // Shooting stars (pool of 20 — many visible at once)
-    type ShootData = { active: boolean; t: number; duration: number; from: THREE.Vector3; dir: THREE.Vector3; length: number; speed: number };
-    const shootingStars: THREE.Line[] = [];
-    const shootingStarData: ShootData[] = [];
-    for (let i = 0; i < 20; i++) {
-      const s = createShootingStar();
-      scene.add(s);
-      shootingStars.push(s);
-      shootingStarData.push({ active: false, t: 0, duration: 0, from: new THREE.Vector3(), dir: new THREE.Vector3(), length: 0, speed: 0 });
-    }
-
-    // Stagger initial spawns so we start with several active
-    let nextShootTime = 0.1;
-    let timeSinceLastShoot = 0;
-
-    function spawnShootingStar() {
-      const slot = shootingStarData.findIndex(d => !d.active);
-      if (slot === -1) return;
-      const d = shootingStarData[slot];
-      d.active = true; d.t = 0;
-      d.duration = 0.4 + Math.random() * 0.8;
-      d.length   = 20 + Math.random() * 100;
-      d.speed    = 280 + Math.random() * 280;
-      // Full spherical sky coverage — all directions
+    function spawnMeteor() {
+      const d = meteors.find(m => m.t >= m.duration);
+      if (!d) return;
+      d.t = 0;
+      d.duration = 0.9 + Math.random() * 0.6;
+      d.length = 60 + Math.random() * 90;
+      d.speed = 320 + Math.random() * 180;
       const theta = Math.random() * Math.PI * 2;
-      const phi   = Math.acos(2 * Math.random() - 1);
-      const r = 280 + Math.random() * 220;
-      d.from.set(r * Math.sin(phi) * Math.cos(theta), r * Math.sin(phi) * Math.sin(theta), r * Math.cos(phi));
-      // Direction tangent to sphere — feels like shooting across the sky
-      const up = new THREE.Vector3(0, 1, 0);
-      const radial = d.from.clone().normalize();
-      d.dir.crossVectors(radial, up).normalize();
+      const phi = Math.acos(2 * Math.random() - 1);
+      d.from.setFromSphericalCoords(900, phi, theta);
+      d.dir.crossVectors(d.from, new THREE.Vector3(0, 1, 0)).normalize();
       if (Math.random() < 0.5) d.dir.negate();
-      d.dir.add(new THREE.Vector3((Math.random()-0.5)*0.4, (Math.random()-0.5)*0.4, (Math.random()-0.5)*0.4)).normalize();
     }
-
-    // Original planet surface positions for mouse scatter (surface layer = child 0)
-    const planetOrigPos: Float32Array[] = planetGroups.map(grp => {
-      const pts = grp.children[0] as THREE.Points;
-      const attr = pts.geometry.getAttribute("position") as THREE.BufferAttribute;
-      return new Float32Array(attr.array);
-    });
 
     // Interaction
     const mouse = new THREE.Vector2(-10, -10);
@@ -568,140 +247,96 @@ export default function SolarSystem() {
       }
       mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
       mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
-      stars.position.x += (mouse.x * 18 - stars.position.x) * 0.04;
-      stars.position.y += (mouse.y * 12 - stars.position.y) * 0.04;
     };
     if (!touchDevice) {
       window.addEventListener("mousemove", onMouseMove);
     }
 
+    /** Index of the planet under a normalised screen point, or -1. */
+    const pickPlanet = (point: THREE.Vector2) => {
+      const raycaster = new THREE.Raycaster();
+      raycaster.setFromCamera(point, camera);
+      let found = -1, minDist = Infinity;
+      planetGroups.forEach((grp, i) => {
+        const dist = raycaster.ray.distanceToPoint(grp.position);
+        if (dist < scenePlanets[i].size * 1.85 && dist < minDist) { minDist = dist; found = i; }
+      });
+      return found;
+    };
+
+    // Clicking or tapping a planet opens its project.
     const onClick = (e: MouseEvent) => {
       if (isOverNavUIRef.current || isClickOnNavUI(e) || isOverUILayer(e.target)) return;
-      if (hoveredPlanet >= 0) {
-        gsap.to(window, { duration: 1.0, scrollTo: { y: (hoveredPlanet + 1) * window.innerHeight }, ease: "power2.inOut" });
-      }
+      if (e.target instanceof Element && e.target.closest("a, button, [role=button]")) return;
+      const index = pickPlanet(new THREE.Vector2(
+        (e.clientX / window.innerWidth) * 2 - 1,
+        -(e.clientY / window.innerHeight) * 2 + 1,
+      ));
+      if (index >= 0) openProjectRef.current?.(scenePlanets[index].slug);
     };
     window.addEventListener("click", onClick);
 
-    const handlePlanetClick = () => {
-      const raycaster = new THREE.Raycaster();
-      raycaster.setFromCamera(mouse, camera);
-      let targetIndex = -1;
-      let minDist = Infinity;
-      planetGroups.forEach((grp, index) => {
-        const distance = raycaster.ray.distanceToPoint(grp.position);
-        if (distance < scenePlanets[index].size * 1.85 && distance < minDist) {
-          minDist = distance;
-          targetIndex = index;
-        }
-      });
-      if (targetIndex >= 0) {
-        gsap.to(window, {
-          duration: 1.0,
-          scrollTo: { y: (targetIndex + 1) * window.innerHeight },
-          ease: "power2.inOut",
-        });
-      }
-    };
-
-    const hideSwipeHint = () => {
-      if (!isMobile || hasSwipedRef.current) return;
-      hasSwipedRef.current = true;
-      const hint = document.querySelector(".swipe-hint") as HTMLDivElement | null;
-      if (!hint) return;
-      hint.style.opacity = "0";
-      window.setTimeout(() => {
-        hint.style.display = "none";
-      }, 500);
-    };
-
-    const onTouchStart = (e: TouchEvent) => {
-      if (isOverNavUIRef.current) return;
-      e.preventDefault();
-      const touch = e.touches[0];
-      mouse.x = (touch.clientX / window.innerWidth) * 2 - 1;
-      mouse.y = -(touch.clientY / window.innerHeight) * 2 + 1;
-      handlePlanetClick();
-    };
-
+    // Dragging the mouse-less hover point lights up the planet under a finger.
     const onTouchMove = (e: TouchEvent) => {
-      if (isOverNavUIRef.current) return;
-      e.preventDefault();
       const touch = e.touches[0];
       mouse.x = (touch.clientX / window.innerWidth) * 2 - 1;
       mouse.y = -(touch.clientY / window.innerHeight) * 2 + 1;
-      hideSwipeHint();
     };
-
-    canvasEl.addEventListener("touchstart", onTouchStart, { passive: false });
-    canvasEl.addEventListener("touchmove", onTouchMove, { passive: false });
-
-    let touchStartY = 0;
-    let touchStartX = 0;
-    const onDocTouchStart = (e: TouchEvent) => {
-      touchStartY = e.touches[0].clientY;
-      touchStartX = e.touches[0].clientX;
-    };
-    const onDocTouchMove = (e: TouchEvent) => {
-      if (!isMobile || hasSwipedRef.current) return;
-      const deltaX = Math.abs(e.touches[0].clientX - touchStartX);
-      const deltaY = Math.abs(e.touches[0].clientY - touchStartY);
-      if (deltaX > 8 || deltaY > 8) hideSwipeHint();
-    };
-    const onDocTouchEnd = (e: TouchEvent) => {
-      if (!isMobile) return;
-      const delta = touchStartY - e.changedTouches[0].clientY;
-      const absDelta = Math.abs(delta);
-
-      if (absDelta > 20) hideSwipeHint();
-
-      if (absDelta <= 50) return;
-
-      const currentSection = Math.round(scrollY / window.innerHeight);
-      const nextSection = Math.max(0, Math.min(totalSections - 1, currentSection + (delta > 0 ? 1 : -1)));
-      setActivePlanet(nextSection);
-      gsap.to(window, {
-        scrollTo: nextSection * window.innerHeight,
-        duration: 1.2,
-        ease: "power2.inOut",
-      });
-      setActiveNavIndex(nextSection);
-    };
-    document.addEventListener("touchstart", onDocTouchStart, { passive: true });
-    document.addEventListener("touchmove", onDocTouchMove, { passive: true });
-    document.addEventListener("touchend", onDocTouchEnd, { passive: true });
+    const onTouchEnd = () => { mouse.set(-10, -10); };
+    canvasEl.addEventListener("touchmove", onTouchMove, { passive: true });
+    canvasEl.addEventListener("touchend", onTouchEnd, { passive: true });
+    if (touchDevice) document.documentElement.classList.add("touch-snap");
 
     // Overlay content
     let lastShownSection = -1;
-    let overlayVisible = false;
+    let interactive = false;
+    let arrived = false;
     if (overlayRef.current) overlayRef.current.inert = true;
-    const setOverlayVisible = (visible: boolean) => {
+
+    /**
+     * Drives the section card from the scroll position: it grows out of the
+     * distance as you arrive and sweeps past you as you leave.
+     * `offset` is how far the view is from the section, -0.5 to 0.5.
+     */
+    const updateOverlay = (section: number, offset: number) => {
       const el = overlayRef.current;
-      if (!el || visible === overlayVisible) return;
-      overlayVisible = visible;
-      el.style.opacity = visible ? "1" : "0";
-      el.style.pointerEvents = visible ? "auto" : "none";
-      // Hidden content must not be reachable by Tab or screen readers.
-      el.inert = !visible;
-    };
-    const updateOverlay = (sectionIdx: number, show: boolean) => {
-      if (show && sectionIdx !== lastShownSection && sectionIdx > 0) {
-        lastShownSection = sectionIdx;
-        setActiveSection(PLANETS[sectionIdx - 1].section);
+      if (!el) return;
+      if (section > 0 && section !== lastShownSection) {
+        lastShownSection = section;
+        setActiveSection(SECTIONS[section - 1].section);
       }
-      setOverlayVisible(show && sectionIdx > 0);
+      const presence = section > 0 ? 1 - smoothstep(0.06, 0.42, Math.abs(offset)) : 0;
+      const away = 1 - presence;
+      el.style.opacity = String(presence);
+      el.style.setProperty("--depth", String(reduceMotion ? 1 : 1 + away * (offset > 0 ? 0.45 : -0.45)));
+      el.style.setProperty("--lift", `${reduceMotion ? 0 : away * (offset > 0 ? -90 : 90)}px`);
+      if (presence > 0.45 !== arrived && (presence > 0.45 || presence < 0.05)) {
+        arrived = presence > 0.45;
+        el.classList.toggle("is-arrived", arrived);
+      }
+      if (presence > 0.6 !== interactive) {
+        interactive = presence > 0.6;
+        el.style.pointerEvents = interactive ? "auto" : "none";
+        // Hidden content must not be reachable by Tab or screen readers.
+        el.inert = !interactive;
+      }
     };
 
     // ── Scroll-driven camera ──
-    // Each section = 1 full viewport height.
-    // scrollFrac = 0→1 within the current section.
-    // Camera continuously interpolates between section camera positions.
-    // Warp effect kicks in during mid-scroll (0.2 → 0.8 of scroll fraction).
-    // Info panel shows when scrollFrac > 0.5.
+    // Each section = 1 full viewport height. `progress` eases after the real
+    // scroll position, so wheel steps become one continuous move.
 
     let scrollY = window.scrollY;
-    const onScroll = () => { scrollY = window.scrollY; };
+    let height = sectionHeight();
+    let progress = scrollY / height;
+    const swipeHint = document.querySelector<HTMLElement>(".swipe-hint");
+    const onScroll = () => {
+      scrollY = window.scrollY;
+      if (swipeHint && scrollY > height * 0.2) swipeHint.style.opacity = "0";
+    };
     window.addEventListener("scroll", onScroll, { passive: true });
+    // Touch screens already move one section per swipe.
+    const stopSnapping = touchDevice ? () => {} : snapToSections(SECTIONS.length + 1, reduceMotion);
 
     const arrowsFadeTween = gsap.to(".arrows-wrapper", {
       opacity: 0,
@@ -714,7 +349,7 @@ export default function SolarSystem() {
       },
     });
 
-    const N = scenePlanets.length + 1; // total sections
+    const N = SECTIONS.length + 1; // total sections
 
     // Animation loop
     const clock = new THREE.Clock();
@@ -750,38 +385,38 @@ export default function SolarSystem() {
 
     const animate = () => {
       animId = requestAnimationFrame(animate);
-      const dt = clock.getDelta();
-      const t = clock.getElapsedTime();
+      // Capped, so returning to a background tab doesn't make everything jump.
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const t = clock.elapsedTime;
+      const frames = dt * 60;
 
-      // Update star shader time (warpIntensity set below after computing it)
-      const starMat = stars.material as THREE.ShaderMaterial;
-      starMat.uniforms.uTime.value = t;
+      const s = 1 + Math.sin(t * 0.6) * 0.008;
+      sun.scale.setScalar(s); sunHalo.scale.setScalar(s);
+      sun.rotation.y += 0.0009 * frames; sunHalo.rotation.y -= 0.0005 * frames;
 
-      // Sun pulse — update all children's time uniform
-      const s = 1 + Math.sin(t * 1.4) * 0.035;
-      sun.scale.setScalar(s); sunHalo.scale.setScalar(s * 1.05);
-      sun.rotation.y += 0.0015; sunHalo.rotation.y -= 0.001;
-      sun.children.forEach(c => { (( c as THREE.Points).material as THREE.ShaderMaterial).uniforms.uTime.value = t; });
-      sunHalo.children.forEach(c => { ((c as THREE.Points).material as THREE.ShaderMaterial).uniforms.uTime.value = t; });
-
-      // Planets orbit — groups have position & rotation directly
+      // Planets orbit and spin
       scenePlanets.forEach((p, i) => {
-        planetAngles[i] += p.speed;
+        planetAngles[i] += p.speed * frames;
         planetGroups[i].position.x = p.radius * Math.cos(planetAngles[i]);
         planetGroups[i].position.z = p.radius * Math.sin(planetAngles[i]);
-        planetGroups[i].rotation.y += 0.0018;
-        // Update time uniform on all child Points
-        planetGroups[i].children.forEach(c => {
-          const mat = (c as THREE.Points).material as THREE.ShaderMaterial;
-          if (mat.uniforms?.uTime) mat.uniforms.uTime.value = t;
-        });
+        planetGroups[i].rotation.y += 0.0012 * frames;
       });
 
       // ── Scroll-driven camera interpolation ──
-      const rawProgress = scrollY / window.innerHeight; // e.g. 0.0 → 7.0
-      const sectionIdx = Math.min(Math.floor(rawProgress), N - 1);
-      const frac = Math.min(rawProgress - Math.floor(rawProgress), 1); // 0→1 within section
-      const easedFrac = easeInOut(frac);
+      progress += (scrollY / height - progress) * damp(reduceMotion ? 30 : 8, dt);
+      const sectionIdx = Math.min(Math.max(Math.floor(progress), 0), N - 1);
+      const frac = Math.min(Math.max(progress - sectionIdx, 0), 1); // 0→1 within section
+      const easedFrac = smoothstep(0, 1, frac);
+      const nearest = Math.min(Math.max(Math.round(progress), 0), N - 1);
+      const offset = progress - nearest;
+
+      // The featured project's planet swells toward you as its section arrives.
+      const focus = SECTIONS[nearest - 1]?.projectSlug;
+      scenePlanets.forEach((p, i) => {
+        const swell = p.slug === focus ? 0.35 * (1 - smoothstep(0.05, 0.5, Math.abs(offset))) : 0;
+        const grp = planetGroups[i];
+        grp.scale.setScalar(grp.scale.x + (1 + swell - grp.scale.x) * damp(6, dt));
+      });
 
       // Determine which two camera positions to interpolate between
       // Current section → next section
@@ -790,12 +425,43 @@ export default function SolarSystem() {
 
       // Build camera position for current and next
       const getSection = (idx: number) => {
-        if (idx === 0) return { pos: new THREE.Vector3(0, 120, isMobile ? 520 : 380), target: new THREE.Vector3(0, 0, 0) };
-        const pd = scenePlanets[idx - 1];
-        const mesh = planetGroups[idx - 1];
+        if (idx === 0) return heroView();
+        const def = SECTIONS[idx - 1];
+        // Featured sections fly to their project's planet.
+        const planet = scenePlanets.findIndex(p => p.slug === def.projectSlug);
+        if (planet >= 0) {
+          const { size } = scenePlanets[planet];
+          const at = planetGroups[planet].position;
+          // These match the CSS breakpoints: the planet sits beside the card on
+          // wide screens and above it on phones.
+          const phone = window.innerWidth <= 600;
+          const distance = (size * 8 + 60) * (phone ? 1.2 : 1);
+          const half = distance * Math.tan(THREE.MathUtils.degToRad(BASE_FOV / 2));
+          const panX = window.innerWidth >= 1100 ? half * aspect() * 0.52 : 0;
+          const panY = phone ? half * 0.64 : 0;
+          const rise = size * 3 + 20;
+          return {
+            pos: new THREE.Vector3(at.x - panX, at.y + rise - panY, at.z + distance),
+            target: new THREE.Vector3(at.x - panX, at.y - panY, at.z),
+          };
+        }
+        // About looks at the sun; the target sits left of it so the text stays clear.
+        if (def.section === "about") {
+          return { pos: new THREE.Vector3(0, 250, 190), target: new THREE.Vector3(window.innerWidth < 900 ? 0 : -90, 0, 0) };
+        }
+        // Projects looks down on the whole system.
+        if (def.section === "projects") {
+          return { pos: new THREE.Vector3(0, systemRadius * 1.5, systemRadius * 0.45), target: new THREE.Vector3(0, 0, 0) };
+        }
+        // Everything else gets its own vantage point around the system.
+        const angle = idx * 1.15;
         return {
-          pos: new THREE.Vector3(mesh.position.x * 0.55, mesh.position.y + 20, mesh.position.z + pd.size * 5.5),
-          target: mesh.position.clone(),
+          pos: new THREE.Vector3(
+            Math.sin(angle) * systemRadius * 0.75,
+            systemRadius * (idx % 2 ? 0.22 : 0.4),
+            Math.cos(angle) * systemRadius * 0.75,
+          ),
+          target: new THREE.Vector3(0, 0, 0),
         };
       };
 
@@ -805,105 +471,60 @@ export default function SolarSystem() {
       const desiredPos = from.pos.clone().lerp(to.pos, easedFrac);
       const desiredTarget = from.target.clone().lerp(to.target, easedFrac);
 
-      // Lerp camera to desired (smooth follow)
-      camPos.lerp(desiredPos, 0.07);
-      camTarget.lerp(desiredTarget, 0.08);
+      // Smooth follow
+      camPos.lerp(desiredPos, damp(5, dt));
+      camTarget.lerp(desiredTarget, damp(6, dt));
       camera.position.copy(camPos);
       camera.lookAt(camTarget);
 
-      // ── Warp trail effect ──
-      const warpIntensity = fromIdx !== toIdx
-        ? Math.sin(Math.PI * frac) * 1.0
-        : 0;
-
-      // Feed warp intensity to star shader so stars flare during travel
-      starMat.uniforms.uWarpIntensity.value += (warpIntensity - starMat.uniforms.uWarpIntensity.value) * 0.06;
-
-      // Camera velocity vector (world space, per-frame delta)
-      const camVelocity = camPos.clone().sub(prevCamPos);
+      // ── Warp ──
+      // Follows how fast the camera is really moving: builds quickly, eases out.
+      const camSpeed = camPos.distanceTo(prevCamPos) / Math.max(dt, 0.001);
       prevCamPos.copy(camPos);
-      const camSpeed = camVelocity.length();
-      const warpStrength = Math.min(camSpeed * 28, 1.0) * warpIntensity;
-
-      // Update warp line geometry: stretch each line along camera velocity direction
-      const warpPosAttr = warpLines.geometry.getAttribute("position") as THREE.BufferAttribute;
-      const warpArr = warpPosAttr.array as Float32Array;
-      const warpAlphaAttr = warpLines.geometry.getAttribute("aAlpha") as THREE.BufferAttribute;
-      const warpAlphaArr = warpAlphaAttr.array as Float32Array;
-      const velNorm = camVelocity.clone().normalize();
-      const stretchLen = Math.min(camSpeed * 300, 120) * warpIntensity;
-
-      for (let i = 0; i < WARP_COUNT; i++) {
-        // Start vertex (from camera-relative original position)
-        const ox = warpPosOrig[i * 6];
-        const oy = warpPosOrig[i * 6 + 1];
-        const oz = warpPosOrig[i * 6 + 2];
-        // Transform orig position to follow camera
-        warpArr[i * 6]     = camPos.x + ox;
-        warpArr[i * 6 + 1] = camPos.y + oy;
-        warpArr[i * 6 + 2] = camPos.z + oz;
-        // End vertex stretched backward in velocity dir
-        warpArr[i * 6 + 3] = camPos.x + ox - velNorm.x * stretchLen * (0.5 + Math.abs(ox) / 100);
-        warpArr[i * 6 + 4] = camPos.y + oy - velNorm.y * stretchLen * (0.5 + Math.abs(oy) / 100);
-        warpArr[i * 6 + 5] = camPos.z + oz - velNorm.z * stretchLen * (0.5 + Math.abs(oz) / 100);
-        // Alpha: visible only at high warp strength, fade ends to zero
-        const a = warpStrength * (0.4 + 0.6 * Math.random());
-        warpAlphaArr[i * 2]     = a;
-        warpAlphaArr[i * 2 + 1] = 0;
-      }
-      warpPosAttr.needsUpdate = true;
-      warpAlphaAttr.needsUpdate = true;
-
-      // ── Shooting stars ──
-      timeSinceLastShoot += dt;
-      if (timeSinceLastShoot >= nextShootTime) {
-        spawnShootingStar();
-        timeSinceLastShoot = 0;
-        // Frequent spawns — ~1–3 active at any moment
-        nextShootTime = 0.4 + Math.random() * 1.2;
+      const wanted = reduceMotion ? 0 : smoothstep(70, 650, camSpeed);
+      warp += (wanted - warp) * damp(wanted > warp ? 6 : 3.5, dt);
+      warpFx.update(warp, dt);
+      const fov = BASE_FOV + 18 * warp;
+      if (Math.abs(camera.fov - fov) > 0.01) {
+        camera.fov = fov;
+        camera.updateProjectionMatrix();
       }
 
-      shootingStarData.forEach((d, i) => {
-        if (!d.active) return;
+      // Stars stay centred on the camera, with a slight drift toward the mouse.
+      const look = mouse.x > -2;
+      stars.position.x += (camera.position.x + (look ? mouse.x * 14 : 0) - stars.position.x) * damp(look ? 3 : 30, dt);
+      stars.position.y += (camera.position.y + (look ? mouse.y * 9 : 0) - stars.position.y) * damp(look ? 3 : 30, dt);
+      stars.position.z = camera.position.z;
+
+      // ── Meteors ──
+      nextMeteor -= dt;
+      if (nextMeteor <= 0 && !reduceMotion) {
+        spawnMeteor();
+        nextMeteor = 7 + Math.random() * 8;
+      }
+      meteors.forEach(d => {
+        if (d.t >= d.duration) return;
         d.t += dt;
         const prog = Math.min(d.t / d.duration, 1);
         const fade = Math.sin(Math.PI * prog);
-        const mat = shootingStars[i].material as THREE.LineBasicMaterial;
-        mat.opacity = fade * 0.9;
+        (d.line.material as THREE.LineBasicMaterial).opacity = fade * 0.7;
         const head = d.from.clone().addScaledVector(d.dir, prog * d.speed);
         const tail = head.clone().addScaledVector(d.dir, -d.length * fade);
-        const posArr = (shootingStars[i].geometry.getAttribute("position") as THREE.BufferAttribute).array as Float32Array;
-        tail.toArray(posArr, 0);
-        head.toArray(posArr, 3);
-        (shootingStars[i].geometry.getAttribute("position") as THREE.BufferAttribute).needsUpdate = true;
-        if (prog >= 1) { d.active = false; mat.opacity = 0; }
+        const attr = d.line.geometry.getAttribute("position") as THREE.BufferAttribute;
+        tail.toArray(attr.array, 0);
+        head.toArray(attr.array, 3);
+        attr.needsUpdate = true;
       });
 
       // ── Nav dots & overlay ──
-      const displaySection = frac > 0.5 ? toIdx : fromIdx;
-      if (displaySection !== currentDisplaySection) {
-        currentDisplaySection = displaySection;
-        setActiveNavIndex(displaySection);
-        setActivePlanet(displaySection);
+      if (nearest !== currentDisplaySection) {
+        currentDisplaySection = nearest;
+        setActiveNavIndex(nearest);
       }
-      // Show overlay when settled at a planet section
-      if (frac < 0.15 && sectionIdx > 0) {
-        updateOverlay(sectionIdx, true);
-      } else if (frac > 0.85) {
-        updateOverlay(toIdx, true);
-      } else {
-        // In transition — hide overlay
-        setOverlayVisible(false);
-      }
+      updateOverlay(nearest, offset);
 
       // ── Planet hover raycasting (using group world positions) ──
-      const raycaster = new THREE.Raycaster();
-      raycaster.setFromCamera(mouse, camera);
-      let found = -1, minDist = Infinity;
-      planetGroups.forEach((grp, i) => {
-        const dist = raycaster.ray.distanceToPoint(grp.position);
-        if (dist < scenePlanets[i].size * 1.85 && dist < minDist) { minDist = dist; found = i; }
-      });
+      const found = pickPlanet(mouse);
       if (found !== hoveredPlanet) {
         if (hoveredPlanet >= 0) {
           // Reset surface layer material
@@ -916,7 +537,7 @@ export default function SolarSystem() {
           const surfMat = (planetGroups[found].children[0] as THREE.Points).material as THREE.ShaderMaterial;
           gsap.to(surfMat.uniforms.uSize, { value: 3.4, duration: 0.3 });
           gsap.to(surfMat.uniforms.uOpacity, { value: 1.0, duration: 0.3 });
-          if (tooltipRef.current) { tooltipRef.current.textContent = scenePlanets[found].name; tooltipRef.current.style.opacity = "1"; }
+          if (tooltipRef.current) { tooltipRef.current.textContent = scenePlanets[found].label; tooltipRef.current.style.opacity = "1"; }
         } else {
           if (tooltipRef.current) tooltipRef.current.style.opacity = "0";
         }
@@ -926,52 +547,26 @@ export default function SolarSystem() {
         tooltipRef.current.style.top  = (cursorTargetY - 12) + "px";
       }
 
-      // ── Mouse-proximity particle scatter on surface layer ──
-      if (hoveredPlanet >= 0) {
-        const grp = planetGroups[hoveredPlanet];
-        const surfPts = grp.children[0] as THREE.Points;
-        const origPos = planetOrigPos[hoveredPlanet];
-        const posAttr = surfPts.geometry.getAttribute("position") as THREE.BufferAttribute;
-        const arr = posAttr.array as Float32Array;
-        const ray = new THREE.Raycaster(); ray.setFromCamera(mouse, camera);
-        const planeNorm = new THREE.Vector3(0, 1, 0);
-        const p2c = camera.position.clone().sub(grp.position);
-        const nd = planeNorm.dot(p2c);
-        const nDotRay = planeNorm.dot(ray.ray.direction);
-        const mw = new THREE.Vector3();
-        if (Math.abs(nDotRay) > 0.0001) { const tRay = -nd / nDotRay; ray.ray.at(Math.max(0, tRay), mw); }
-        const pr = scenePlanets[hoveredPlanet].size * 3.5;
-        for (let i = 0; i < arr.length; i += 3) {
-          const wx = grp.position.x + arr[i], wy = grp.position.y + arr[i+1], wz = grp.position.z + arr[i+2];
-          const dx = wx - mw.x, dy = wy - mw.y, dz = wz - mw.z;
-          const dist = Math.sqrt(dx*dx + dy*dy + dz*dz);
-          if (dist < pr && dist > 0.01) {
-            const force = (1 - dist/pr) * 5.0;
-            arr[i]   += (dx/dist) * force * 0.08;
-            arr[i+1] += (dy/dist) * force * 0.08;
-            arr[i+2] += (dz/dist) * force * 0.08;
-          } else {
-            arr[i]   += (origPos[i]   - arr[i])   * 0.06;
-            arr[i+1] += (origPos[i+1] - arr[i+1]) * 0.06;
-            arr[i+2] += (origPos[i+2] - arr[i+2]) * 0.06;
-          }
-        }
-        posAttr.needsUpdate = true;
-      }
-
       renderer.render(scene, camera);
     };
 
     animate();
 
-    if (isMobile) {
-      setActivePlanet(0);
-    }
-
     const onResize = () => {
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      setPixelRatio(renderer.getPixelRatio());
       renderer.setSize(window.innerWidth, window.innerHeight);
+      // After a rotation the sections have a new height: stay on the same one.
+      const next = sectionHeight();
+      if (next !== height) {
+        // `scrollY` is still the value from before the resize; the browser may
+        // already have re-snapped window.scrollY against the new height.
+        const at = Math.round(scrollY / height);
+        height = next;
+        window.scrollTo(0, at * height);
+      }
     };
     window.addEventListener("resize", onResize);
 
@@ -981,13 +576,12 @@ export default function SolarSystem() {
       document.body.style.cursor = "auto";
       window.removeEventListener("mousemove", onMouseMove);
       window.removeEventListener("click", onClick);
-      canvasEl.removeEventListener("touchstart", onTouchStart);
       canvasEl.removeEventListener("touchmove", onTouchMove);
-      document.removeEventListener("touchstart", onDocTouchStart);
-      document.removeEventListener("touchmove", onDocTouchMove);
-      document.removeEventListener("touchend", onDocTouchEnd);
+      canvasEl.removeEventListener("touchend", onTouchEnd);
+      document.documentElement.classList.remove("touch-snap");
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onResize);
+      stopSnapping();
       arrowsFadeTween.scrollTrigger?.kill();
       arrowsFadeTween.kill();
       renderer.dispose();
@@ -997,20 +591,21 @@ export default function SolarSystem() {
     };
   }, []);
 
-  if (webglError) return <div style={{ background: "#02020a", minHeight: "100vh" }}><StaticPortfolio /></div>;
+  if (webglError) return <div style={{ background: "var(--bg)", minHeight: "100vh" }}><StaticPortfolio /></div>;
 
   return (
     <ProjectDetailProvider onDeepLink={scrollToProjects}>
-    <div style={{ position: "relative", width: "100vw", background: "#02020a", fontFamily: "'Doto', sans-serif", fontWeight: 600 }}>
+    <PlanetBridge openRef={openProjectRef} />
+    <div style={{ position: "relative", width: "100%", background: "var(--bg)", fontFamily: "var(--font-body)" }}>
       <div ref={canvasRef} style={{ position: "fixed", inset: 0, zIndex: 0 }} />
 
       {/* Scroll sections */}
       <div style={{ position: "relative", zIndex: 1 }}>
-        <div id="hero" style={{ height: "100vh", display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", textAlign: "center", pointerEvents: "none" }}>
-          <h1 className="hero-name" style={{ fontFamily: "'Doto', sans-serif", fontSize: "88px", fontWeight: 800, color: "rgba(255,255,255,0.93)", letterSpacing: "-0.02em", marginBottom: "0.75rem", textShadow: "0 0 80px rgba(239,159,39,0.25)" }}>
+        <div id="hero" className="scroll-section">
+          <h1 className="hero-name">
             Dhruv Malviya
           </h1>
-          <p className="hero-subtitle" style={{ fontFamily: "'Doto', sans-serif", fontSize: "22px", color: "rgba(255,255,255,0.80)", letterSpacing: "0.08em", marginBottom: "2rem", fontWeight: 700 }}>
+          <p className="hero-subtitle">
             Full-Stack Developer · Graphics Engineer · CS Undergraduate
           </p>
           <div className="hero-links" style={{ display: "flex", gap: "1rem", pointerEvents: "auto" }}>
@@ -1027,8 +622,11 @@ export default function SolarSystem() {
               Discord
             </a>
           </div>
+          <p className="hero-caption">
+            Each planet is a project, sized by its commits. Moons are branches.
+          </p>
         </div>
-        {PLANETS.map(p => <div key={p.section} id={p.section} style={{ height: "100vh" }} />)}
+        {SECTIONS.map(p => <div key={p.section} id={p.section} className="scroll-section" />)}
       </div>
 
       <div className="arrows-wrapper">
@@ -1043,7 +641,8 @@ export default function SolarSystem() {
         className={`section-overlay section-overlay--${activeSection ?? "none"}`}
       >
         <div id="overlay-content" ref={overlayScrollRef} className="overlay-scroll scroll-contain">
-          {activeSection && <SectionContent section={activeSection} contained />}
+          {/* Keyed so the two featured sections don't reuse each other's DOM. */}
+          {activeSection && <SectionContent key={activeSection} section={activeSection} contained />}
         </div>
       </div>
 
@@ -1071,21 +670,17 @@ export default function SolarSystem() {
         </div>
 
         <nav className="nav-dots-container">
-          {["hero", ...PLANETS.map(p => p.section)].map((s, i) => (
+          {["hero", ...SECTIONS.map(p => p.section)].map((s, i) => (
             <button
               key={s}
-              title={i === 0 ? "Home" : PLANETS[i - 1].name}
+              title={i === 0 ? "Home" : SECTIONS[i - 1].name}
               className={`nav-dot ${activeNavIndex === i ? "is-active" : ""}`}
               onClick={(e) => {
                 e.stopPropagation();
-                gsap.to(window, {
-                  scrollTo: i * window.innerHeight,
-                  duration: 1.2,
-                  ease: "power2.inOut",
-                });
+                goToSection(i);
                 setActiveNavIndex(i);
               }}
-              aria-label={i === 0 ? "Home" : PLANETS[i - 1].name}
+              aria-label={i === 0 ? "Home" : SECTIONS[i - 1].name}
             />
           ))}
         </nav>
@@ -1108,7 +703,7 @@ export default function SolarSystem() {
       </div>
 
       {/* Tooltip */}
-      <div ref={tooltipRef} style={{ position: "fixed", zIndex: 30, opacity: 0, pointerEvents: "none", background: "rgba(0,0,0,0.6)", backdropFilter: "blur(8px)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: "7px", padding: "4px 12px", color: "rgba(255,255,255,0.90)", fontFamily: "'Doto', sans-serif", fontSize: "14px", letterSpacing: "0.05em", fontWeight: 700, transition: "opacity 0.2s", whiteSpace: "nowrap" }} />
+      <div ref={tooltipRef} style={{ position: "fixed", zIndex: 30, opacity: 0, pointerEvents: "none", background: "var(--surface)", border: "1px solid var(--edge)", borderRadius: "7px", padding: "5px 12px", color: "var(--text)", fontSize: "0.875rem", fontWeight: 600, transition: "opacity 0.2s", whiteSpace: "nowrap" }} />
 
       {/* Cursor */}
       {!isTouch && (
