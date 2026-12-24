@@ -211,13 +211,13 @@
       "description": "A fully interactive 3D portfolio built as a particle-based solar system. Every object — sun, planets, orbits, stars — is rendered as a dense point cloud using Three.js. Scroll through the solar system to explore sections of my work, with particles morphing between orbital spheres and UI layouts.",
       "language": "TypeScript",
       "homepage": "https://dhruvmalviya.vercel.app/",
-      "commits": 21,
+      "commits": 23,
       "branches": [
         "feature/projects-expansion",
         "main"
       ],
       "firstCommit": "2026-03-13",
-      "lastCommit": "2026-10-12"
+      "lastCommit": "2026-12-23"
     },
     {
       "name": "Portfolio-v2",
